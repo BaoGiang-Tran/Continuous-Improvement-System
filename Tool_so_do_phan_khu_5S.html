@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sơ đồ phân khu 5S</title>
+<meta name="claude:search" content="Công cụ vẽ sơ đồ phân khu 5S và phân công trách nhiệm quản lý cho nhà máy. Người dùng vẽ zone, đường xe, lối đi bộ, lối băng qua đường trên mặt bằng, gán khu vực màu và người phụ trách; bảng phân công và ghi chú tự sinh. Xuất bản vẽ khổ ngang dạng PNG hoặc PDF, lưu bản vẽ theo từng nhà máy. Giống một trình soạn sơ đồ mặt bằng (floor plan editor) kiểu biển báo an toàn vàng đen.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e4e5e8,#141518);--pn:light-dark(#fff,#1e2024);--ink:light-dark(#1a1b1e,#eceef1);--mut:light-dark(#5f646c,#a3a8b0);--ln:light-dark(#d6d8dd,#33363c);--soft:light-dark(#f3f4f6,#272a2f);--acc:#f5c400;--bar:#1c1c1f;--blue:#2563eb;--red:#c2410c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Be Vietnam Pro",system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ln);background:var(--pn);border-radius:8px;padding:7px 11px;min-height:36px}
+button:hover{border-color:var(--mut)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+input,select,textarea{border:1px solid var(--ln);background:var(--pn);border-radius:7px;padding:6px 8px;width:100%;font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#top{height:58px;background:var(--bar);color:#fff;display:flex;align-items:center;gap:10px;padding:0 14px 0 0;position:relative}
+#top .hz{width:26px;align-self:stretch;background:repeating-linear-gradient(135deg,var(--acc) 0 10px,var(--bar) 10px 20px)}
+#top h1{font-size:17px;margin:0 8px 0 4px;white-space:nowrap;font-weight:700}
+#top select,#top button{background:#2c2d31;border-color:#45474d;color:#fff}
+#top button.pri{background:var(--acc);color:#1c1c1f;border-color:var(--acc);font-weight:600}
+#fac{width:auto;max-width:300px}
+#stat{font-size:12px;color:#c9cbd0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+</style>
+<header id="top">
+  <div class="hz"></div>
+  <h1>Sơ đồ phân khu 5S</h1>
+  <select id="fac" aria-label="Nhà máy"></select>
+  <button id="bSave" class="pri" title="Lưu bản vẽ của nhà máy lên hệ thống">Lưu</button>
+  <span id="stat"></span>
+  <span class="sp"></span>
+  <button id="bUndo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="bRedo" title="Làm lại (Ctrl+Y)">↷</button>
+  <button id="bPng">Xuất PNG</button><button id="bPdf" class="pri">Xuất PDF</button>
+</header>
+
+<style>
+#main{display:grid;grid-template-columns:minmax(0,1fr) 370px;height:calc(100% - 58px)}
+#work{display:flex;flex-direction:column;min-height:0}
+#tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;background:var(--pn);border-bottom:1px solid var(--ln)}
+#tools .t{display:flex;align-items:center;gap:6px}
+#tools .t.on{background:var(--bar);color:#fff;border-color:var(--bar)}
+#tools .ic{width:18px;height:14px;border-radius:3px;display:inline-block}
+#tools .sep{width:1px;height:26px;background:var(--ln);margin:0 4px}
+#tools label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
+#tools select{width:auto;max-width:230px}
+#cv{flex:1;overflow:auto;padding:18px;min-height:0}
+#paper{background:#fff;box-shadow:0 2px 14px #0003;margin:0 auto;line-height:0}
+#svg{display:block;width:100%;height:auto;touch-action:none;user-select:none}
+#hint{font-size:12px;color:var(--mut);padding:4px 14px 8px}
+@media(max-width:900px){body{overflow:auto}#main{grid-template-columns:1fr;height:auto}#cv{height:70vh}#top{flex-wrap:wrap;height:auto;padding:8px}#top .hz{display:none}}
+</style>
+<div id="main">
+<section id="work">
+  <div id="tools">
+    <button class="t" data-m="sel" title="Chọn, kéo, đổi kích thước (V)">↖ Chọn</button>
+    <button class="t" data-m="zone" title="Vẽ zone (Z)"><i class="ic" style="background:#e1f2ee;border:1.5px solid #2f8f73"></i>Zone</button>
+    <button class="t" data-m="poly" title="Vẽ zone đa giác: bấm từng đỉnh, bấm lại đỉnh đầu hoặc nhấp đúp để kết thúc (P)"><i class="ic" style="background:#e1f2ee;border:1.5px solid #2f8f73;clip-path:polygon(0 30%,45% 0,100% 20%,85% 100%,10% 90%)"></i>Zone đa giác</button>
+    <button class="t" data-m="line" title="Vẽ đường kẻ theo từng điểm: bấm từng điểm, nhấp đúp hoặc Enter để kết thúc (L)"><i class="ic" style="background:linear-gradient(160deg,transparent 42%,#e53935 42% 58%,transparent 58%)"></i>Đường kẻ</button>
+    <select id="lineSt" aria-label="Kiểu đường kẻ" style="width:auto"><option value="road">Đường xe</option><option value="walk">Lối đi bộ</option><option value="free">Đường kẻ màu</option></select>
+    <button class="t" data-m="road" title="Vẽ đường xe dạng khối chữ nhật (R)"><i class="ic" style="background:#46474c"></i>Đường xe (khối)</button>
+    <button class="t" data-m="walk" title="Vẽ lối đi bộ (W)"><i class="ic" style="background:#f4f4f1;border-top:3px solid #f2c300;border-bottom:3px solid #f2c300"></i>Lối đi bộ</button>
+    <button class="t" data-m="cross" title="Vẽ lối băng qua đường (C)"><i class="ic" style="background:repeating-linear-gradient(90deg,#f2c300 0 3px,#fff 3px 6px);border:1px solid #ccc"></i>Băng qua đường</button>
+    <button class="t" data-m="text" title="Thêm chữ (T)">T Chữ</button>
+    <button class="t" data-m="bound" title="Vẽ ranh giới / nền nhà máy (B)"><i class="ic" style="background:#d4d6da;border:2px solid #1a1a1a"></i>Ranh giới</button>
+    <span class="sep"></span>
+    <button id="bPhoto" title="Tải ảnh chụp Google Maps lên làm bản đồ, rồi vẽ trực tiếp lên ảnh">Tải ảnh bản đồ</button><button id="bCad" title="Tạo bản nháp sơ đồ từ file AutoCAD (.dxf)">Nhập AutoCAD</button>
+    <span class="sep"></span>
+    <label>Zone mới thuộc <select id="curA" aria-label="Khu vực cho zone mới"></select></label>
+    <label><input type="checkbox" id="gridOn" style="width:auto" checked> Lưới hít</label>
+    <span class="sep"></span>
+    <button id="zOut" title="Thu nhỏ">−</button><button id="zFit" title="Vừa khung">Vừa khung</button><button id="zIn" title="Phóng to">+</button>
+  </div>
+  <div id="cv"><div id="paper"><svg id="svg" viewBox="0 0 1950 1200" xmlns="http://www.w3.org/2000/svg"></svg></div></div>
+  <div id="hint">Kéo trên mặt bằng để vẽ khối. Zone đa giác / Đường kẻ: bấm từng điểm; khép vùng bằng cách bấm lại điểm đầu, kết thúc đường bằng nhấp đúp hoặc Enter; Backspace bỏ điểm vừa vẽ, Esc hủy. Chọn đối tượng rồi kéo để di chuyển, kéo ô vuông để đổi kích thước. Phím: Delete xóa · mũi tên dịch chuyển · Ctrl+D nhân bản · Ctrl+Z hoàn tác.</div>
+</section>
+
+<style>
+#side{background:var(--pn);border-left:1px solid var(--ln);display:flex;flex-direction:column;min-height:0}
+#tabs{display:flex;border-bottom:1px solid var(--ln)}
+#tabs button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;background:none;font-size:13px;padding:10px 4px;min-height:44px}
+#tabs button.on{border-bottom-color:var(--acc);font-weight:600}
+#pane{flex:1;overflow:auto;padding:14px}
+#pane h3{font-size:15px;margin:4px 0 10px}
+#pane h4{font-size:13px;margin:16px 0 6px;color:var(--mut);font-weight:600}
+.f{margin-bottom:10px}.f>span{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.btns button.del{color:var(--red)}
+.note{font-size:12.5px;color:var(--mut);background:var(--soft);border-radius:8px;padding:10px 12px;margin:8px 0}
+.warn{font-size:12.5px;background:#fff4d6;color:#6b4e00;border-radius:8px;padding:8px 12px;margin:6px 0}
+.ok{font-size:12.5px;background:#e3f5e8;color:#16532c;border-radius:8px;padding:8px 12px;margin:6px 0}
+.ar{border:1px solid var(--ln);border-radius:10px;padding:10px;margin-bottom:10px}
+.ar .hd{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.ar .hd input{width:52px;font-weight:700;text-align:center}
+.sw{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.sw button{width:28px;height:28px;min-height:28px;padding:0;border-radius:6px;border-width:2px}
+.sw button.on{outline:2px solid var(--ink);outline-offset:1px}
+.zt{width:100%;border-collapse:collapse;font-size:13px}
+.zt td{padding:3px 2px;vertical-align:middle}
+.zt td:first-child{width:44px}
+.zt .code{font-weight:700;border:1.5px solid;border-radius:20px;padding:2px 0;width:42px;min-height:28px;font-size:12px}
+.zt input{padding:4px 6px;font-size:13px}
+.zt tr.gh td{padding-top:12px;font-weight:700;font-size:12.5px}
+.zt tr.sel input{background:var(--soft)}
+.flist{width:100%;border-collapse:collapse;font-size:12.5px}.flist td{padding:4px;border-bottom:1px solid var(--ln)}
+</style>
+<aside id="side">
+  <nav id="tabs"><button data-t="prop">Đối tượng</button><button data-t="zones">Zone</button><button data-t="areas">Khu vực</button><button data-t="info">Thông tin</button></nav>
+  <div id="pane"></div>
+</aside>
+</div>
+
+<style>
+#ov{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+#ov.on{display:flex}
+#dlg{background:var(--pn);border-radius:12px;max-width:560px;width:100%;padding:20px;max-height:90vh;overflow:auto}
+#dlg h3{margin:0 0 8px;font-size:17px}
+#dlg.wide{max-width:1180px}
+.cadw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:14px;margin-bottom:8px}
+.cadl{max-height:52vh;overflow:auto;border:1px solid var(--ln);border-radius:8px}
+.cadl table{border-collapse:collapse;font-size:12.5px;width:100%}.cadl th{position:sticky;top:0;background:var(--soft);text-align:left;padding:6px 4px;font-weight:600}
+.cadl td{padding:4px;border-top:1px solid var(--ln)}.cadl td:first-child{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cadl input{width:18px;height:18px}
+#cadc{width:100%;height:auto;border:1px solid var(--ln);border-radius:8px;background:#fff}
+@media(max-width:800px){.cadw{grid-template-columns:1fr}}
+#dlg p{margin:0 0 12px}
+#dlg img{max-width:100%;border:1px solid var(--ln)}
+#dlg .btns{justify-content:flex-end}
+#dlg .btns button.pri{background:var(--bar);color:#fff;border-color:var(--bar)}
+</style>
+<div id="ov"><div id="dlg" role="dialog" aria-modal="true"></div></div>
+<input type="file" id="fJson" accept=".json,application/json" hidden>
+<input type="file" id="fPhoto" accept="image/png,image/jpeg,image/webp" hidden>
+<input type="file" id="fCad" accept=".dxf,.dwg" hidden>
+<input type="file" id="fImg" accept="image/png,image/jpeg,image/webp" hidden>
+
+<script>
+{
+const W=1950,H=1200,K=1950/2458,PLAN={x:22,y:165,w:1300,h:752};
+const PAL={teal:{f:'#e1f2ee',s:'#2f8f73',x:'#1d5e4b'},salmon:{f:'#fbe8e2',s:'#c2573c',x:'#8a3520'},green:{f:'#eaf3df',s:'#5f9a3c',x:'#3a6a20'},amber:{f:'#fcf0da',s:'#b57a22',x:'#7a4f10'},lav:{f:'#ecebfb',s:'#6b64c9',x:'#3d3794'},blue:{f:'#e5effb',s:'#3170b6',x:'#1d4c85'},pink:{f:'#fbe6f1',s:'#b8467f',x:'#7d2453'},cyan:{f:'#e0f5f9',s:'#1f8ea6',x:'#11586a'},olive:{f:'#f1f1d8',s:'#8a8a2a',x:'#55551a'},gray:{f:'#eef0f2',s:'#6b7280',x:'#374151'}};
+const FACT=[['TTCA','TTC Attapeu'],['KSK','Kasekam Youveakchun Svay Rieng'],['TTCS','Thành Thành Công Biên Hòa'],['ATN','AgriS Tây Ninh'],['NHS','XNK AgriS Ninh Hòa'],['PRS','Đường Biên Hòa Phan Rang'],['AGL','Nông nghiệp AgriS Gia Lai']];
+const ROADC='#46474c',YEL='#f2c300';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const r1=v=>Math.round(v*10)/10;
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+
+let dl,base=0,S,sel=null,mode='sel',hist=[],fut=[],lastKey='',lastT=0,zoom=0,grid=true,code='',custom={},db=null,cloud={},drag=null,tab='prop',bg=null,curArea='';
+
+/* ---------- data ---------- */
+function defAreas(){return [['A','SẢN XUẤT','Production','Giám sát sản xuất','teal'],['B','XUẤT NHẬP HÀNG','Receiving & shipping','Giám sát kho','salmon'],['C','MÔI TRƯỜNG – AN TOÀN – SỨC KHỎE','Environment, health & safety','Giám sát EHS','green'],['D','BẢO TRÌ – BẢO DƯỠNG','Maintenance','Giám sát bảo trì','amber'],['E','VẬN HÀNH – HÀNH CHÍNH','Operations & administration','','lav'],['G','QUẢN LÝ CHẤT LƯỢNG','Quality management','Giám sát chất lượng','blue']].map(([letter,vn,en,mgr,color])=>({id:uid(),letter,vn,en,mgr,color}))}
+function defMeta(){return {eye:'5S · PHÂN KHU & TRÁCH NHIỆM / ZONE OWNERSHIP',t1:'SƠ ĐỒ PHÂN KHU 5S & TRÁCH NHIỆM QUẢN LÝ',t2:'5S Zone Layout & Responsibility Map',eff:'..../..../2026',freq:'6 tháng/lần',freqEn:'every 6 months, or whenever the layout changes',src:'Mặt bằng mô phỏng theo bản phác thảo nhà máy.',srcEn:'Layout simulated from the site sketch.'}}
+const R=a=>({x:Math.round(a[0]*K),y:Math.round(a[1]*K),w:Math.round((a[2]-a[0])*K),h:Math.round((a[3]-a[1])*K)});
+function tpl(){
+  const areas=defAreas(),A=l=>areas.find(a=>a.letter==l).id,els=[];
+  const add=(t,a,p={})=>els.push({id:uid(),t,...R(a),...p});
+  add('bound',[38,212,1652,1070]);
+  add('road',[28,1082,1663,1145],{label:'Đường khu công nghiệp · Industrial park road',lx:.82});
+  add('text',[870,1092,1060,1122],{text:'▲ CỔNG · GATE',size:15,color:'yellow',bold:true,bgc:'road'});
+  add('road',[95,1020,828,1060],{label:'← Lối xe nhập liệu từ cầu cân',lx:.57});
+  add('road',[208,350,828,385]);
+  add('road',[52,215,95,1065]);add('road',[828,215,872,1080]);add('road',[1055,215,1100,1080]);
+  add('cross',[828,355,1100,382]);add('cross',[828,705,1100,730]);add('cross',[265,342,297,392]);add('cross',[735,342,767,392]);
+  const Z=[['A1','Kho nguyên liệu','Giám sát kho nguyên liệu',[213,657,484,760],'','t'],['A2','Tháp sản xuất','Trưởng ca sản xuất',[213,767,430,890]],['A3','Phòng vận hành','Trưởng ca sản xuất',[430,775,555,883]],['A4','Kho thành phẩm','Giám sát kho thành phẩm',[549,657,728,760]],
+  ['B1','Nhập hàng xá','Giám sát kho nguyên liệu',[892,533,1033,700]],['B2','Cầu cân','Giám sát kho nguyên liệu',[892,735,1033,1005]],['B3','Khu nhập liệu','Giám sát kho nguyên liệu',[213,397,348,640]],['B4','Khu xuất hàng','Giám sát kho thành phẩm',[682,397,818,640]],['B5','Cầu cảng','Giám sát kho thành phẩm',[533,237,805,340]],['B6','Bãi đậu xe tải, xe công','Bảo vệ',[107,237,198,707]],['B7','Khu tập kết pallet','Giám sát kho nguyên liệu',[356,393,647,437],'','i'],
+  ['C1','Phòng điện','Giám sát EHS',[203,237,473,340]],['C2','Phòng xử lý rác thải','Giám sát EHS',[1108,228,1390,310]],['C3','Khu xử lý nước thải','Giám sát EHS',[1403,322,1625,505]],['C4','Khu tập trung PCCC','Giám sát EHS',[1120,910,1625,958],'','i'],
+  ['D1','Phòng bảo trì','Giám sát bảo trì',[356,553,642,643]],['D2','Kho vật tư','Giám sát bảo trì',[457,448,553,541]],['D3','Kho hóa chất','Giám sát bảo trì',[558,448,647,541]],['D4','Khu đậu xe nâng','Giám sát bảo trì',[356,448,452,541],'Đậu xe nâng'],
+  ['E1','Văn phòng','Từng nhân viên',[208,952,728,1012],'','i'],['E2','Nhà ăn','Nhân viên hành chính',[1120,723,1625,897]],['E3','Vườn cây 1','Nhân viên hành chính',[1108,325,1385,505]],['E4','Vườn cây 2','Nhân viên hành chính',[1120,533,1625,705]],['E5','Phòng bảo vệ','Bảo vệ trong ca',[1120,973,1240,1050]],['E6','Nhà xe nhân viên','Nhân viên hành chính',[1256,973,1625,1050]],['E7','Khu cây xanh (trái)','Nhân viên hành chính',[107,720,198,1015],'Cây xanh'],['E8','Khu cây xanh (góc phải)','Nhân viên hành chính',[1403,228,1625,310],'Cây xanh'],['E9','Khu cây xanh (giữa)','Nhân viên hành chính',[740,663,818,967],'Cây xanh'],
+  ['G1','Phòng QA & QC','Giám sát chất lượng',[560,775,725,883],'QA & QC','t'],['G2','Phòng lưu trữ mẫu','Giám sát chất lượng',[567,826,717,877],'Lưu trữ mẫu','i'],['G3','Kho enzyme (phòng lạnh)','Giám sát chất lượng',[224,688,345,755],'Kho enzyme','i'],['G4','Kho micro (phòng lạnh)','Giám sát chất lượng',[355,688,476,755],'Kho micro','i']];
+  for(const [c,name,owner,a,lbl,pos] of Z)add('zone',a,{area:A(c[0]),num:+c.slice(1),name,owner,lbl:lbl||'',pos:pos||'c'});
+  add('walk',[1108,356,1385,380]);add('walk',[497,645,543,760],{dir:'v'});add('walk',[225,897,385,947],{dir:'v'});add('walk',[730,972,828,1010],{dir:'h'});
+  return {v:1,meta:defMeta(),areas,els};
+}
+function blank(){
+  const els=[];const add=(t,a,p={})=>els.push({id:uid(),t,...R(a),...p});
+  add('bound',[38,212,1652,1070]);
+  add('road',[28,1082,1663,1145],{label:'Đường bên ngoài · Outside road',lx:.82});
+  add('text',[870,1092,1060,1122],{text:'▲ CỔNG · GATE',size:15,color:'yellow',bold:true,bgc:'road'});
+  return {v:1,meta:defMeta(),areas:defAreas(),els};
+}
+function valid(o){return !!(o&&Array.isArray(o.els)&&Array.isArray(o.areas)&&o.meta&&typeof o.meta=='object')}
+const NUM=v=>{v=+v;return isFinite(v)?Math.round(v*10)/10:0},STR=v=>v==null?'':String(v).slice(0,300),ONE=(v,l,d)=>l.includes(v)?v:d,IDS=v=>String(v||'').replace(/[^a-z0-9]/gi,'').slice(0,20)||uid();
+function clean(o){
+  const md=defMeta(),meta={};for(const k in md)meta[k]=k in (o.meta||{})?STR(o.meta[k]):md[k];
+  const areas=o.areas.filter(a=>a&&typeof a=='object').map(a=>({id:IDS(a.id),letter:STR(a.letter).slice(0,2).toUpperCase(),vn:STR(a.vn),en:STR(a.en),mgr:STR(a.mgr),color:/^#[0-9a-f]{6}$/i.test(a.color||'')?a.color:ONE(a.color,Object.keys(PAL),'gray'),...(a.tmp?{tmp:true}:{})}));
+  const els=o.els.filter(e=>e&&DRAW[e.t]).map(e=>{const r={id:IDS(e.id),t:e.t,x:NUM(e.x),y:NUM(e.y),w:Math.max(6,NUM(e.w)),h:Math.max(6,NUM(e.h))};
+    if(e.t=='pline'){if(!Array.isArray(e.pts)||e.pts.length<2)return null;r.pts=e.pts.slice(0,500).map(q=>[NUM(q?.[0]),NUM(q?.[1])]);Object.assign(r,{style:ONE(e.style,['road','walk','free'],'free'),width:Math.min(60,Math.max(1,NUM(e.width)||3)),color:/^#[0-9a-f]{6}$/i.test(e.color||'')?e.color:'#e53935',dash:!!e.dash});return r}
+    if(e.t=='zone'&&Array.isArray(e.pts)&&e.pts.length>=3){r.pts=e.pts.slice(0,300).map(q=>[NUM(q?.[0]),NUM(q?.[1])]);if(Array.isArray(e.lp))r.lp=[Math.min(1,Math.max(0,NUM(e.lp[0]))),Math.min(1,Math.max(0,NUM(e.lp[1])))]}
+    if(e.t=='zone')Object.assign(r,{area:IDS(e.area),num:Math.max(1,Math.round(NUM(e.num))||1),name:STR(e.name),owner:STR(e.owner),lbl:STR(e.lbl),pos:ONE(e.pos,['c','t','i'],'c')});
+    if(e.t=='road')Object.assign(r,{label:STR(e.label),lx:Math.min(.95,Math.max(.05,NUM(e.lx??.5)||.5)),lc:ONE(e.lc,['white','yellow'],'white'),dir:ONE(e.dir,['h','v'],''),dash:e.dash!==false});
+    if(e.t=='walk'||e.t=='cross')r.dir=ONE(e.dir,['h','v'],'');
+    if(e.t=='text')Object.assign(r,{text:STR(e.text),size:Math.min(40,Math.max(8,NUM(e.size)||13)),color:ONE(e.color,Object.keys(TCOL),'black'),bold:!!e.bold,bgc:ONE(e.bgc,['road','white'],'')});
+    return r}).filter(Boolean);
+  const m=o.map,map=m&&typeof m=='object'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(m.src||'')?{src:m.src,x:NUM(m.x),y:NUM(m.y),w:Math.max(10,NUM(m.w)),h:Math.max(10,NUM(m.h)),on:m.on!==false,fo:Math.min(.9,Math.max(0,NUM(m.fo??.3)))}:null;
+  return map?{v:1,meta,areas,els,map}:{v:1,meta,areas,els};
+}
+const load=o=>{try{return valid(o)?clean(o):null}catch(e){return null}};
+
+/* ---------- geometry helpers ---------- */
+const tw=(s,fs,b)=>String(s).length*fs*(b?.57:.53);
+function wrap(t,maxW,fs){const out=[];for(const para of String(t).split('\n')){let cur='';for(const w of para.split(/\s+/).filter(Boolean)){const nx=cur?cur+' '+w:w;if(cur&&tw(nx,fs,1)>maxW){out.push(cur);cur=w}else cur=nx}out.push(cur)}return out}
+const area=id=>S.areas.find(a=>a.id==id);
+const zcode=e=>(area(e.area)?.letter||'?')+e.num;
+const NHEX={red:'#e53935',yellow:'#f2c200',magenta:'#d61fd6',pink:'#e84a9a',blue:'#1f4fe0',cyan:'#00b8d4',green:'#3fa34d',orange:'#f57c00',purple:'#7b3fc4',brown:'#8d5a3b',white:'#9aa0a6',black:'#333333'};
+const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),rgbHex=a=>'#'+a.map(v=>Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0')).join('');
+function pcol(c){if(PAL[c])return PAL[c];if(/^#[0-9a-f]{6}$/i.test(c||'')){const r=hexRgb(c);return {f:rgbHex(r.map(v=>v+(255-v)*.8)),s:c,x:rgbHex(r.map(v=>v*.5))}}return PAL.gray}
+const pal=e=>pcol(area(e.area)?.color);
+const mapOn=()=>!!(S.map&&S.map.on&&S.map.src);
+const hz=e=>e.dir=='h'?true:e.dir=='v'?false:e.w>=e.h;
+const isPoly=e=>Array.isArray(e.pts)&&e.pts.length>=3,hasPts=e=>Array.isArray(e.pts)&&e.pts.length>=2;
+const polyD=pts=>'M'+pts.map(p=>r1(p[0])+' '+r1(p[1])).join('L')+'Z';
+const mapPts=(pts,ob,nb)=>pts.map(([x,y])=>[nb.x+(x-ob.x)*(ob.w?nb.w/ob.w:1),nb.y+(y-ob.y)*(ob.h?nb.h/ob.h:1)]);
+function fitBox(e){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const [x,y] of e.pts){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}const lp=e.lp&&[e.x+e.lp[0]*e.w,e.y+e.lp[1]*e.h];Object.assign(e,{x:x0,y:y0,w:Math.max(6,x1-x0),h:Math.max(6,y1-y0)});if(lp)e.lp=[Math.min(1,Math.max(0,(lp[0]-e.x)/e.w)),Math.min(1,Math.max(0,(lp[1]-e.y)/e.h))]}
+const box=e=>({x:e.x,y:e.y,w:e.w,h:e.h});
+const FIT=(s,fs,max,b)=>tw(s,fs,b)>max?` textLength="${r1(max)}" lengthAdjust="spacingAndGlyphs"`:'';
+
+/* ---------- element drawing ---------- */
+function badge(x,y,code,fs,col){const bh=fs*1.5,bw=Math.max(bh*1.7,tw(code,fs,1)+12);return {w:bw,h:bh,s:`<rect x="${r1(x)}" y="${r1(y)}" width="${r1(bw)}" height="${r1(bh)}" rx="${r1(bh/2)}" fill="#fff" stroke="${col||'#1a1a1a'}" stroke-width="${col?1.8:1.2}"/><text x="${r1(x+bw/2)}" y="${r1(y+bh*.7)}" text-anchor="middle" font-size="${r1(fs)}" font-weight="700" fill="${col||'#111'}">${esc(code)}</text>`}}
+function drawZone(e){
+  const c=pal(e),code=zcode(e),lbl=e.lbl||e.name||'',P=isPoly(e);
+  const MO=mapOn(),fa='',fl=MO?'none':c.f,sw=MO?3:P?1.8:1.5,HL=MO?' stroke="#fff" stroke-width="3.2" paint-order="stroke"':'',tc=MO?c.s:c.x,bc=MO?c.s:'';
+  let s=P?`<path d="${polyD(e.pts)}" fill="${fl}"${fa} stroke="${c.s}" stroke-width="${sw}" stroke-linejoin="round"${MO?' pointer-events="visiblePainted" style="pointer-events:all"':''}/>`:`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" rx="5" fill="${fl}"${fa} stroke="${c.s}" stroke-width="${sw}"${MO?' style="pointer-events:all"':''}/>`;
+  const W=P?Math.max(44,Math.min(e.w*.62,220)):e.w,Hh=P?Math.max(30,Math.min(e.h*.5,120)):e.h;
+  const cx=P&&e.lp?e.x+e.lp[0]*e.w:e.x+e.w/2,cy=P&&e.lp?e.y+e.lp[1]*e.h:e.y+e.h/2;
+  let fs=Math.min(14,Hh/2.4,W/5);
+  if(e.pos=='t'||e.pos=='i'){
+    const one=lbl.replace(/\n/g,' ');
+    const lw=f=>Math.max(f*2.55,tw(code,f,1)+12)+5+tw(one,f,1);
+    while(fs>7&&lw(fs)>W-8)fs-=.5;
+    const bh=fs*1.5,yc=e.pos=='t'&&!P?e.y+bh/2+5:cy,x0=cx-lw(fs)/2,b=badge(x0,yc-bh/2,code,fs,bc);
+    s+=b.s+`<text x="${r1(x0+b.w+5)}" y="${r1(yc+fs*.36)}" font-size="${r1(fs)}" font-weight="700" fill="${tc}"${HL}${FIT(one,fs,W-b.w-14,1)}>${esc(one)}</text>`;
+  }else{
+    let lines=lbl?wrap(lbl,W-10,fs):[];
+    while(fs>7&&(fs*1.5+4+lines.length*fs*1.22>Hh-6||lines.some(l=>tw(l,fs,1)>W-8))){fs-=.5;lines=lbl?wrap(lbl,W-10,fs):[]}
+    const bh=fs*1.5,tot=bh+(lines.length?4:0)+lines.length*fs*1.22,y0=cy-tot/2,bw=Math.max(bh*1.7,tw(code,fs,1)+12);
+    s+=badge(cx-bw/2,y0,code,fs,bc).s;
+    lines.forEach((l,i)=>{s+=`<text x="${r1(cx)}" y="${r1(y0+bh+4+fs*(i*1.22+.95))}" text-anchor="middle" font-size="${r1(fs)}" font-weight="700" fill="${tc}"${HL}${FIT(l,fs,W-8,1)}>${esc(l)}</text>`});
+  }
+  return s;
+}
+function drawRoad(e){
+  const h=hz(e),cx=e.x+e.w/2,cy=e.y+e.h/2;
+  let s=`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="${ROADC}"/>`;
+  if(e.dash!==false)s+=h?`<line x1="${e.x+6}" y1="${cy}" x2="${e.x+e.w-6}" y2="${cy}" stroke="#fff" stroke-width="1.8" stroke-dasharray="12 9"/>`:`<line x1="${cx}" y1="${e.y+6}" x2="${cx}" y2="${e.y+e.h-6}" stroke="#fff" stroke-width="1.8" stroke-dasharray="12 9"/>`;
+  if(e.label){
+    const fs=Math.min(14,(h?e.h:e.w)*.42),lx=e.lx??.5,len=tw(e.label,fs,0)+20,col=e.lc=='yellow'?YEL:'#fff';
+    const px=h?e.x+e.w*lx:cx,py=h?cy:e.y+e.h*lx,rot=h?'':` transform="rotate(-90 ${r1(px)} ${r1(py)})"`;
+    s+=`<g${rot}><rect x="${r1(px-len/2)}" y="${r1(py-fs*.8)}" width="${r1(len)}" height="${r1(fs*1.6)}" fill="${ROADC}"/><text x="${r1(px)}" y="${r1(py+fs*.36)}" text-anchor="middle" font-size="${r1(fs)}" font-weight="500" fill="${col}">${esc(e.label)}</text></g>`;
+  }
+  return s;
+}
+function drawWalk(e){const h=hz(e);let s=`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="#f4f4f1"/>`;
+  s+=h?`<line x1="${e.x}" y1="${e.y+2}" x2="${e.x+e.w}" y2="${e.y+2}" stroke="${YEL}" stroke-width="3.2"/><line x1="${e.x}" y1="${e.y+e.h-2}" x2="${e.x+e.w}" y2="${e.y+e.h-2}" stroke="${YEL}" stroke-width="3.2"/>`:`<line x1="${e.x+2}" y1="${e.y}" x2="${e.x+2}" y2="${e.y+e.h}" stroke="${YEL}" stroke-width="3.2"/><line x1="${e.x+e.w-2}" y1="${e.y}" x2="${e.x+e.w-2}" y2="${e.y+e.h}" stroke="${YEL}" stroke-width="3.2"/>`;return s}
+function drawCross(e){const h=hz(e);let s=`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="#fff"/>`;
+  if(h)for(let x=e.x+2;x<e.x+e.w-2;x+=9)s+=`<rect x="${x}" y="${e.y}" width="${Math.min(4.5,e.x+e.w-x)}" height="${e.h}" fill="${YEL}"/>`;
+  else for(let y=e.y+2;y<e.y+e.h-2;y+=9)s+=`<rect x="${e.x}" y="${y}" width="${e.w}" height="${Math.min(4.5,e.y+e.h-y)}" fill="${YEL}"/>`;return s}
+const TCOL={black:'#1a1a1a',white:'#fff',yellow:YEL,gray:'#5f646c'};
+function drawText(e){const fs=e.size||13,cx=e.x+e.w/2,cy=e.y+e.h/2;let s='';
+  if(e.bgc)s+=`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="${e.bgc=='road'?ROADC:'#fff'}"/>`;
+  const lines=String(e.text||'').split('\n');lines.forEach((l,i)=>{s+=`<text x="${r1(cx)}" y="${r1(cy+fs*(i-(lines.length-1)/2)*1.2+fs*.36)}" text-anchor="middle" font-size="${fs}" font-weight="${e.bold?700:500}" fill="${TCOL[e.color]||TCOL.black}">${esc(l)}</text>`});return s}
+const drawBound=e=>`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="${mapOn()?'none':'#d4d6da'}" stroke="${mapOn()?'none':'#1a1a1a'}" stroke-width="2.2"/>`;
+function drawPline(e){if(!hasPts(e))return '';const d='M'+e.pts.map(p=>r1(p[0])+' '+r1(p[1])).join('L'),w=e.width||(e.style=='road'?14:e.style=='walk'?12:3);let s='';
+  if(e.style=='road')s=`<path d="${d}" fill="none" stroke="${ROADC}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="butt"/><path d="${d}" fill="none" stroke="#fff" stroke-width="1.8" stroke-dasharray="12 9" stroke-linejoin="round"/>`;
+  else if(e.style=='walk')s=`<path d="${d}" fill="none" stroke="${YEL}" stroke-width="${w}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#f4f4f1" stroke-width="${Math.max(1,w-6)}" stroke-linejoin="round"/>`;
+  else s=`<path d="${d}" fill="none" stroke="${/^#[0-9a-f]{6}$/i.test(e.color||'')?e.color:'#e53935'}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"${e.dash?` stroke-dasharray="${w*3} ${w*2}"`:''}/>`;
+  return s+`<path d="${d}" fill="none" stroke="transparent" stroke-width="${Math.max(w,14)}" style="pointer-events:stroke"/>`}
+const DRAW={pline:drawPline,zone:drawZone,road:drawRoad,walk:drawWalk,cross:drawCross,text:drawText,bound:drawBound};
+
+/* ---------- sheet ---------- */
+function facName(){if(!code)return '';const f=FACT.find(f=>f[0]==code);return f?f[1]:(custom[code]||'')}
+function zonesSorted(){const ord=a=>S.areas.indexOf(a);return S.els.filter(e=>e.t=='zone').sort((a,b)=>ord(area(a.area))-ord(area(b.area))||a.num-b.num)}
+function sheet(edit){
+  const m=S.meta;let s=`<defs><pattern id="hzp" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="11" height="22" fill="${YEL}"/></pattern><pattern id="grd" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#9aa3b5" stroke-width=".4"/></pattern></defs>`;
+  s+=`<g font-family="Arial, Helvetica, sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>`;
+  // header
+  s+=`<rect width="${W}" height="112" fill="#1d1d1f"/><rect width="22" height="112" fill="url(#hzp)"/>`;
+  s+=`<text x="52" y="33" font-size="14" font-weight="700" fill="${YEL}" letter-spacing="1.4">${esc(m.eye)}</text><text x="52" y="76" font-size="38" font-weight="700" fill="#fff">${esc(m.t1)}</text><text x="52" y="101" font-size="17" font-style="italic" fill="#d6d6d8">${esc(m.t2)}</text>`;
+  if(code){s+=`<text x="1920" y="40" text-anchor="end" font-size="12" fill="#a8a9ad" letter-spacing="1">NHÀ MÁY · FACTORY</text><text x="1920" y="74" text-anchor="end" font-size="24" font-weight="700" fill="#fff">${esc(facName())}</text><text x="1920" y="99" text-anchor="end" font-size="15" font-weight="700" fill="${YEL}">${esc(code)}</text>`}
+  // plan
+  s+=`<text x="30" y="150" font-size="19" font-weight="700" fill="#111">Sơ đồ mặt bằng <tspan font-size="14" font-weight="400" font-style="italic" fill="#666">  Factory floor plan</tspan></text>`;
+  if(edit&&bg?.src&&bg.on)s+=`<image href="${bg.src}" x="${PLAN.x}" y="${PLAN.y}" width="${PLAN.w}" height="${PLAN.h}" preserveAspectRatio="xMidYMid meet" opacity="${bg.op}"/>`;
+  if(edit&&grid)s+=`<rect x="${PLAN.x}" y="${PLAN.y}" width="${PLAN.w}" height="${PLAN.h}" fill="url(#grd)" opacity=".7"/>`;
+  if(mapOn()){const m=S.map;s+=`<image href="${m.src}" x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" preserveAspectRatio="none"/>`}
+  for(const e of S.els){const f=DRAW[e.t];if(!f)continue;s+=`<g${edit?` data-id="${e.id}" style="cursor:move"`:''}${edit&&bg?.src&&bg.on&&e.t=='bound'?' opacity=".55"':''}>${f(e)}</g>`}
+  s+=table()+notes()+`</g>`;
+  return s;
+}
+function table(){
+  const x0=1348,x1=1922,zs=zonesSorted(),na=S.areas.length;let s='';
+  s+=`<text x="${x0}" y="150" font-size="19" font-weight="700" fill="#111">Phân công quản lý <tspan font-size="14" font-weight="400" font-style="italic" fill="#666">  Zone owners</tspan></text>`;
+  s+=`<g font-size="11" fill="#222"><text x="${x0}" y="174" font-weight="700">Mã</text><text x="${x0+52}" y="174"><tspan font-weight="700">Màu</tspan> · Color</text><text x="${x0+132}" y="174"><tspan font-weight="700">Zone</tspan> · Zone name</text><text x="${x0+392}" y="174"><tspan font-weight="700">Người phụ trách</tspan> · Owner</text></g><line x1="${x0}" y1="181" x2="${x1}" y2="181" stroke="#222" stroke-width="1.4"/>`;
+  const rh=Math.min(22.5,(1180-188)/Math.max(1,zs.length+na*2.15)),hh=rh*2.05,fs=Math.min(12.5,rh*.58);
+  let y=188;
+  for(const a of S.areas){
+    const c=pcol(a.color),list=zs.filter(z=>z.area==a.id);
+    s+=`<rect x="${x0}" y="${r1(y)}" width="${x1-x0}" height="${r1(hh-3)}" fill="#f1f2f4"/><rect x="${x0}" y="${r1(y)}" width="4" height="${r1(hh-3)}" fill="${c.s}"/>`;
+    s+=`<text x="${x0+14}" y="${r1(y+hh*.42)}" font-size="${r1(fs+.5)}" font-weight="700" fill="#111">${esc(a.letter)} · ${esc(a.vn)} <tspan font-weight="400" font-size="${r1(fs-1)}" fill="#666">(${list.length} zone)</tspan></text>`;
+    s+=`<text x="${x1-10}" y="${r1(y+hh*.42)}" text-anchor="end" font-size="${r1(fs-1.5)}" fill="#555">QL chung: ${esc(a.mgr||'chưa xác định')}</text>`;
+    s+=`<text x="${x0+14}" y="${r1(y+hh*.8)}" font-size="${r1(fs-2)}" font-style="italic" fill="#777">${esc(a.en)}</text>`;
+    y+=hh;
+    for(const z of list){
+      const ty=r1(y+rh*.66);
+      s+=`<text x="${x0+4}" y="${ty}" font-size="${r1(fs)}" font-weight="700" fill="#111">${esc(zcode(z))}</text><rect x="${x0+52}" y="${r1(y+rh*.2)}" width="70" height="${r1(rh*.62)}" rx="3" fill="${c.f}" stroke="${c.s}" stroke-width="1.3"/>`;
+      s+=`<text x="${x0+132}" y="${ty}" font-size="${r1(fs)}" fill="#111"${FIT(z.name,fs,252,0)}>${esc(z.name)}</text><text x="${x0+392}" y="${ty}" font-size="${r1(fs)}" fill="${z.owner?'#111':'#c2410c'}"${FIT(z.owner||'— chưa phân công —',fs,178,0)}>${esc(z.owner||'— chưa phân công —')}</text>`;
+      s+=`<line x1="${x0}" y1="${r1(y+rh)}" x2="${x1}" y2="${r1(y+rh)}" stroke="#e2e3e6" stroke-width=".8"/>`;
+      y+=rh;
+    }
+    y+=rh*.1;
+  }
+  return s;
+}
+function notes(){
+  const m=S.meta,nz=S.els.filter(e=>e.t=='zone').length,na=S.areas.length;let s='';
+  s+=`<text x="30" y="948" font-size="19" font-weight="700" fill="#111">Ghi chú <tspan font-size="14" font-weight="400" font-style="italic" fill="#666">  Notes</tspan></text>`;
+  const L=[[`<line x1="30" y1="970" x2="76" y2="970" stroke="${YEL}" stroke-width="3"/><line x1="30" y1="979" x2="76" y2="979" stroke="${YEL}" stroke-width="3"/>`,'Lối đi bộ',' – hai vạch vàng song song, dành riêng cho người đi bộ; không để hàng hóa, vật cản trên lối đi.','Walkway – two parallel yellow lines, pedestrians only; keep clear of goods and obstacles.'],
+  [drawCross({x:30,y:1007,w:46,h:18}),'Lối băng qua đường',' – vạch ngựa vằn vàng – trắng, là điểm duy nhất người đi bộ được băng qua đường xe.','Crossing – yellow-white zebra, the only place pedestrians may cross a vehicle road.'],
+  [drawRoad({x:30,y:1051,w:46,h:18}),'Đường xe',' – nền xám đậm, vạch trắng đứt giữa, dành cho xe tải, xe nâng; không tính là zone.','Vehicle road – dark grey with white centre dashes, for trucks and forklifts; not a zone.'],
+  [badge(36,1093,'A1',11).s,'Mã zone',' – chữ cái là khu vực, số là thứ tự zone; màu nền ô thể hiện khu vực quản lý.','Zone code – letter = area, number = zone; fill colour shows the managing area.']];
+  L.forEach(([g,b,t,en],i)=>{const y=978+i*44;s+=g+`<text x="92" y="${y}" font-size="13" fill="#111"><tspan font-weight="700">${b}</tspan>${t}</text><text x="92" y="${y+17}" font-size="11" font-style="italic" fill="#666">${en}</text>`});
+  s+=`<rect x="810" y="956" width="510" height="66" fill="#fdf6d3"/><rect x="810" y="956" width="4" height="66" fill="${YEL}"/><text x="828" y="982" font-size="13.5" font-weight="700" fill="#111">Tần suất đánh giá &amp; cập nhật sơ đồ phân khu: ${esc(m.freq)}</text><text x="828" y="1004" font-size="11" font-style="italic" fill="#666">Review and update the zone map ${esc(m.freqEn)}.</text>`;
+  const B=[[m.src,m.srcEn],[`${na} khu vực · ${nz} zone; mỗi zone có một người phụ trách duy nhất.`,`${na} areas · ${nz} zones; each zone has exactly one owner.`],['Đường xe, lối đi bộ và lối băng qua đường không tính là zone.','Roads, walkways and crossings are not zones.']];
+  B.forEach(([v,en],i)=>{const y=1050+i*35;s+=`<text x="812" y="${y}" font-size="13" fill="#111">•  ${esc(v)}</text><text x="826" y="${y+16}" font-size="11" font-style="italic" fill="#666">${esc(en)}</text>`});
+  s+=`<text x="1320" y="1184" text-anchor="end" font-size="13" fill="#111"><tspan font-weight="700">Hiệu lực / </tspan><tspan font-style="italic" fill="#555">Effective: </tspan>${esc(m.eff)}</text>`;
+  return s;
+}
+
+/* ---------- render ---------- */
+const svg=$('svg');
+const scl=()=>svg.getBoundingClientRect().width/W||1;
+function ui(){
+  if(!sel)return '';const e=S.els.find(x=>x.id==sel);if(!e)return '';
+  const k=1/scl(),hs=9*k;let s=`<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="none" stroke="#2563eb" stroke-width="${2*k}" stroke-dasharray="${6*k} ${4*k}" pointer-events="none"/>`;
+  const P={nw:[0,0],n:[.5,0],ne:[1,0],e:[1,.5],se:[1,1],s:[.5,1],sw:[0,1],w:[0,.5]};
+  if(hasPts(e))e.pts.forEach((p,i)=>{s+=`<circle data-v="${i}" cx="${r1(p[0])}" cy="${r1(p[1])}" r="${r1(hs*.6)}" fill="#2563eb" stroke="#fff" stroke-width="${1.5*k}" style="cursor:move"/>`});
+  for(const [h,[a,b]] of Object.entries(P))s+=`<rect data-h="${h}" x="${r1(e.x+e.w*a-hs/2)}" y="${r1(e.y+e.h*b-hs/2)}" width="${r1(hs)}" height="${r1(hs)}" fill="#fff" stroke="#2563eb" stroke-width="${1.5*k}" style="cursor:${h}-resize"/>`;
+  return s;
+}
+let tmp=null,pd=null,ph=null;
+function polyPrev(){if(!pd||!pd.length)return '';const k=1/scl(),a=[...pd,...(ph?[ph]:[])];return `<polyline points="${a.map(p=>p.join(',')).join(' ')}" fill="${mode=='line'?'none':'#2563eb22'}" stroke="#2563eb" stroke-width="${2*k}" stroke-dasharray="${5*k} ${3*k}"/>`+pd.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${(i?4:6)*k}" fill="${i?'#2563eb':'#fff'}" stroke="#2563eb" stroke-width="${1.5*k}"/>`).join('')}
+function lineFinish(){const pts=pd;pd=null;ph=null;if(!pts||pts.length<2){draw();return}
+  mutate(()=>{const st=$('lineSt').value,e={id:uid(),t:'pline',x:0,y:0,w:1,h:1,pts,style:st,width:st=='road'?14:st=='walk'?12:3,color:'#e53935',dash:false};fitBox(e);
+    if(st=='free')S.els.push(e);else{const i=S.els.findIndex(x=>x.t=='zone');i<0?S.els.push(e):S.els.splice(i,0,e)}sel=e.id});
+  tab='prop';setMode('sel');render()}
+function polyFinish(){if(mode=='line')return lineFinish();const pts=pd;pd=null;ph=null;if(!pts||pts.length<3){draw();return}
+  mutate(()=>{const a=curArea||S.areas[0]?.id,e={id:uid(),t:'zone',x:0,y:0,w:1,h:1,pts,area:a,num:nextNum(a),name:'Zone mới',owner:'',lbl:'',pos:'c'};fitBox(e);e.lp=[.5,.5];S.els.push(e);sel=e.id});
+  tab='prop';setMode('sel');render();setTimeout(focusFirst,0)}
+function draw(){svg.innerHTML=sheet(true)+ui()+polyPrev()+(tmp?`<rect x="${tmp.x}" y="${tmp.y}" width="${tmp.w}" height="${tmp.h}" fill="#2563eb22" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5 3"/>`:'')}
+function render(){draw();renderPane();renderTools();status()}
+
+/* ---------- history & persistence ---------- */
+function mutate(fn,key){
+  const now=Date.now();
+  if(!key||key!=lastKey||now-lastT>1200){hist.push(JSON.stringify(S));if(hist.length>80)hist.shift();fut=[]}
+  lastKey=key||'';lastT=now;fn();saveLocal();
+}
+function undo(){if(!hist.length)return;fut.push(JSON.stringify(S));S=JSON.parse(hist.pop());lastKey='';fixSel();saveLocal();render()}
+function redo(){if(!fut.length)return;hist.push(JSON.stringify(S));S=JSON.parse(fut.pop());lastKey='';fixSel();saveLocal();render()}
+function fixSel(){if(sel&&!S.els.find(e=>e.id==sel))sel=null}
+const lk=c=>'5szone:v1:'+(c||'none');
+function saveLocal(){LS.set(lk(code),JSON.stringify({t:Date.now(),S,dirty:true,base}));window.claude?.hot?.snapshot?.(()=>({S,code}))}
+function status(){
+  const nz=S.els.filter(e=>e.t=='zone').length,miss=S.els.filter(e=>e.t=='zone'&&!String(e.owner||'').trim()).length;
+  const c=cloud[code];let t=`${S.areas.length} khu vực · ${nz} zone`+(miss?` · ${miss} chưa có người phụ trách`:'');
+  if(!db)t+=' · lưu trên máy này';else if(c)t+=` · lưu hệ thống ${new Date(c.savedAt).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})}`;
+  $('stat').textContent=t;
+}
+
+/* ---------- pointer ---------- */
+function pt(ev){const r=svg.getBoundingClientRect();return {x:(ev.clientX-r.left)/r.width*W,y:(ev.clientY-r.top)/r.height*H}}
+const snap=v=>grid?Math.round(v/5)*5:Math.round(v);
+const BX=[8,1338],BY=[158,928],clampEl=e=>{const ob=box(e);e.w=Math.min(e.w,BX[1]-BX[0]);e.h=Math.min(e.h,BY[1]-BY[0]);e.x=Math.max(BX[0],Math.min(e.x,BX[1]-e.w));e.y=Math.max(BY[0],Math.min(e.y,BY[1]-e.h));if(hasPts(e))e.pts=mapPts(e.pts,ob,box(e))};
+svg.addEventListener('pointerdown',ev=>{
+  if(ev.button)return;const p=pt(ev);
+  svg.setPointerCapture(ev.pointerId);
+  if(mode!='sel'){
+    if(mode=='poly'||mode=='line'){const q=[Math.max(BX[0],Math.min(BX[1],snap(p.x))),Math.max(BY[0],Math.min(BY[1],snap(p.y)))];pd=pd||[];
+      if(mode=='poly'&&pd.length>=3&&Math.hypot(q[0]-pd[0][0],q[1]-pd[0][1])<12/scl()){polyFinish();return}
+      const l=pd[pd.length-1];if(!l||l[0]!=q[0]||l[1]!=q[1])pd.push(q);draw();return}
+    if(mode=='text'){const x=snap(p.x-80),y=snap(p.y-14);mutate(()=>{const e={id:uid(),t:'text',x,y,w:160,h:28,text:'Nhãn mới',size:14,color:'black',bold:true};S.els.push(e);sel=e.id});setMode('sel');tab='prop';render();focusFirst();return}
+    drag={k:'new',x0:Math.max(BX[0],Math.min(BX[1],snap(p.x))),y0:Math.max(BY[0],Math.min(BY[1],snap(p.y)))};tmp={x:drag.x0,y:drag.y0,w:0,h:0};return;
+  }
+  const v=ev.target.closest('[data-v]'),h=ev.target.closest('[data-h]'),g=ev.target.closest('[data-id]');
+  if(v&&sel){drag={k:'vx',i:+v.dataset.v,p,pre:JSON.stringify(S)}}
+  else if(h&&sel){const e=S.els.find(x=>x.id==sel);drag={k:'rs',h:h.dataset.h,o:{x:e.x,y:e.y,w:e.w,h:e.h,pts:e.pts?.map(q=>[...q])},p,pre:JSON.stringify(S)}}
+  else if(g){if(sel!=g.dataset.id){sel=g.dataset.id;if(tab!='zones')tab='prop';renderPane()}const e=S.els.find(x=>x.id==sel);drag={k:'mv',o:{x:e.x,y:e.y,w:e.w,h:e.h,pts:e.pts?.map(q=>[...q])},p,pre:JSON.stringify(S)};draw()}
+  else{sel=null;drag=null;render()}
+});
+svg.addEventListener('pointermove',ev=>{
+  if((mode=='poly'||mode=='line')&&pd){const p=pt(ev);ph=[snap(p.x),snap(p.y)];draw();return}
+  if(!drag)return;const p=pt(ev);
+  if(drag.k=='new'){const x1=Math.max(BX[0],Math.min(BX[1],snap(p.x))),y1=Math.max(BY[0],Math.min(BY[1],snap(p.y)));tmp={x:Math.min(drag.x0,x1),y:Math.min(drag.y0,y1),w:Math.abs(x1-drag.x0),h:Math.abs(y1-drag.y0)};draw();return}
+  const e=S.els.find(x=>x.id==sel);if(!e)return;const dx=p.x-drag.p.x,dy=p.y-drag.p.y,o=drag.o;drag.moved=true;
+  if(drag.k=='vx'){if(!hasPts(e))return;e.pts[drag.i]=[Math.max(BX[0],Math.min(BX[1],snap(p.x))),Math.max(BY[0],Math.min(BY[1],snap(p.y)))];fitBox(e);draw();return}
+  if(drag.k=='mv'){e.x=snap(o.x+dx);e.y=snap(o.y+dy);if(o.pts)e.pts=mapPts(o.pts,o,box(e));clampEl(e)}
+  else{const h=drag.h;let x0=o.x,y0=o.y,x1=o.x+o.w,y1=o.y+o.h;
+    if(h.includes('w'))x0=snap(Math.min(o.x+dx,x1-6));if(h.includes('e'))x1=snap(Math.max(o.x+o.w+dx,x0+6));
+    if(h.includes('n'))y0=snap(Math.min(o.y+dy,y1-6));if(h.includes('s'))y1=snap(Math.max(o.y+o.h+dy,y0+6));
+    Object.assign(e,{x:x0,y:y0,w:x1-x0,h:y1-y0});if(o.pts)e.pts=mapPts(o.pts,o,box(e));clampEl(e)}
+  draw();
+});
+function endDrag(){
+  if(!drag)return;const d=drag;drag=null;
+  if(d.k=='new'){const r=tmp;tmp=null;
+    if(r.w>=8&&r.h>=8){mutate(()=>{const e={id:uid(),t:mode,...r};clampEl(e);
+      if(mode=='zone'){const a=curArea||S.areas[0]?.id;e.area=a;e.num=nextNum(a);e.name='Zone mới';e.owner='';e.lbl='';e.pos='c'}
+      if(mode=='bound')S.els.unshift(e);else if(mode=='road'||mode=='cross'){const i=S.els.findIndex(x=>x.t=='zone');i<0?S.els.push(e):S.els.splice(i,0,e)}else S.els.push(e);
+      sel=e.id});tab='prop';const wasZone=mode=='zone';setMode('sel');render();if(wasZone)focusFirst();}
+    else draw();return}
+  if(d.moved){hist.push(d.pre);fut=[];lastKey='';saveLocal();render()}
+}
+svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
+svg.addEventListener('dblclick',ev=>{if(mode=='poly'||mode=='line'){polyFinish();return}
+  const v=ev.target.closest('[data-v]');if(v&&sel){const e=S.els.find(x=>x.id==sel);if(e&&e.pts.length>(e.t=='zone'?3:2)){mutate(()=>{e.pts.splice(+v.dataset.v,1);fitBox(e)});render()}return}const g=ev.target.closest('[data-id]');if(g){sel=g.dataset.id;tab='prop';render();focusFirst()}});
+const dropTmp=()=>{S.areas=S.areas.filter(a=>!a.tmp||S.els.some(e=>e.t=='zone'&&e.area==a.id))};
+const nextNum=a=>1+Math.max(0,...S.els.filter(e=>e.t=='zone'&&e.area==a).map(e=>+e.num||0));
+function focusFirst(){const i=$('pane').querySelector('[data-k=name],[data-k=text]');i?.focus();i?.select?.()}
+
+/* ---------- keyboard ---------- */
+addEventListener('keydown',ev=>{
+  const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if($('ov').classList.contains('on')){if(ev.key=='Escape')closeDlg();return}
+  if((ev.ctrlKey||ev.metaKey)&&!typing){const k=ev.key.toLowerCase();
+    if(k=='z'){ev.preventDefault();ev.shiftKey?redo():undo();return}if(k=='y'){ev.preventDefault();redo();return}
+    if(k=='d'&&sel){ev.preventDefault();dup();return}}
+  if(typing)return;
+  if((mode=='poly'||mode=='line')&&pd){if(ev.key=='Enter'){ev.preventDefault();polyFinish();return}if(ev.key=='Escape'){pd=null;ph=null;draw();return}if(ev.key=='Backspace'){ev.preventDefault();pd.pop();if(!pd.length)pd=null;draw();return}}
+  const e=sel&&S.els.find(x=>x.id==sel);
+  if(e&&(ev.key=='Delete'||ev.key=='Backspace')){ev.preventDefault();del();return}
+  if(e&&ev.key.startsWith('Arrow')){ev.preventDefault();const st=ev.shiftKey?10:1;mutate(()=>{const ob=box(e);if(ev.key=='ArrowLeft')e.x-=st;if(ev.key=='ArrowRight')e.x+=st;if(ev.key=='ArrowUp')e.y-=st;if(ev.key=='ArrowDown')e.y+=st;if(hasPts(e))e.pts=mapPts(e.pts,ob,box(e))},'nudge'+e.id);draw();return}
+  if(ev.key=='Escape'){sel=null;setMode('sel');render();return}
+  const M={v:'sel',z:'zone',p:'poly',l:'line',r:'road',w:'walk',c:'cross',t:'text',b:'bound'}[ev.key.toLowerCase()];if(M&&!ev.ctrlKey&&!ev.metaKey)setMode(M);
+});
+function dup(){const e=S.els.find(x=>x.id==sel);if(!e)return;mutate(()=>{const c={...e,id:uid(),x:e.x+15,y:e.y+15};if(hasPts(e))c.pts=e.pts.map(([x,y])=>[x+15,y+15]);if(e.lp)c.lp=[...e.lp];if(c.t=='zone')c.num=nextNum(c.area);S.els.splice(S.els.indexOf(e)+1,0,c);sel=c.id});render()}
+function del(){const e=S.els.find(x=>x.id==sel);if(!e)return;mutate(()=>{S.els=S.els.filter(x=>x!=e);sel=null});render()}
+function order(d){const i=S.els.findIndex(x=>x.id==sel),j=i+d;if(i<0||j<0||j>=S.els.length)return;mutate(()=>{const a=S.els;[a[i],a[j]]=[a[j],a[i]]});render()}
+
+/* ---------- tools ---------- */
+function setMode(m){if(m!=mode){pd=null;ph=null}mode=m;renderTools();svg.style.cursor=m=='sel'?'default':'crosshair'}
+function renderTools(){
+  document.querySelectorAll('#tools .t').forEach(b=>b.classList.toggle('on',b.dataset.m==mode));
+  if(!S.areas.find(a=>a.id==curArea))curArea=S.areas[0]?.id||'';
+  $('curA').innerHTML=S.areas.map(a=>`<option value="${a.id}"${a.id==curArea?' selected':''}>${esc(a.letter)} · ${esc(a.vn)}</option>`).join('');
+}
+document.querySelectorAll('#tools .t').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$('lineSt').onchange=()=>setMode('line');
+$('curA').onchange=e=>curArea=e.target.value;
+$('gridOn').onchange=e=>{grid=e.target.checked;draw()};
+function applyZoom(){const cv=$('cv'),fitW=cv.clientWidth-36;$('paper').style.width=(zoom?fitW*zoom:fitW)+'px';draw()}
+$('zIn').onclick=()=>{zoom=Math.min(4,(zoom||1)*1.25);applyZoom()};$('zOut').onclick=()=>{zoom=Math.max(.5,(zoom||1)/1.25);applyZoom()};$('zFit').onclick=()=>{zoom=0;applyZoom()};
+const ro=new ResizeObserver(()=>applyZoom());ro.observe($('cv'));
+
+/* ---------- side pane ---------- */
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderPane()});
+const inp=(k,v,lab,type='text',extra='')=>`<label class="f"><span>${lab}</span><input data-k="${k}" type="${type}" value="${esc(v??'')}" ${extra}></label>`;
+const sl=(k,v,lab,opts)=>`<label class="f"><span>${lab}</span><select data-k="${k}">${opts.map(([val,t])=>`<option value="${esc(val)}"${String(v??'')==String(val)?' selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+const TN={pline:'Đường kẻ',zone:'Zone',road:'Đường xe',walk:'Lối đi bộ',cross:'Lối băng qua đường',text:'Chữ',bound:'Ranh giới / nền'};
+function renderPane(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
+  const p=$('pane');p.innerHTML=({prop:paneProp,zones:paneZones,areas:paneAreas,info:paneInfo})[tab]();
+  ({prop:bindProp,zones:bindZones,areas:bindAreas,info:bindInfo})[tab](p);
+}
+function paneProp(){
+  const e=sel&&S.els.find(x=>x.id==sel);
+  if(!e)return `<h3>Cách dùng</h3><div class="note"><b>1.</b> Chọn nhà máy ở thanh trên cùng.<br><b>2.</b> Có ảnh Google Maps: bấm <i>Tải ảnh bản đồ</i> rồi vẽ zone, đường lên ảnh. Có file AutoCAD: bấm <i>Nhập AutoCAD</i> để tạo bản nháp. Không có: bắt đầu từ mẫu hoặc trang trống (tab <i>Thông tin</i>), có thể tải ảnh mặt bằng lên làm nền để vẽ đè.<br><b>3.</b> Vẽ ranh giới, đường xe, lối đi bộ, lối băng qua đường.<br><b>4.</b> Chọn <i>Zone</i>, chọn khu vực, kéo để vẽ từng zone; nhập tên và người phụ trách.<br><b>5.</b> Bảng phân công và ghi chú tự cập nhật. Bấm <b>Lưu</b>, rồi <b>Xuất PDF</b>.</div><div class="note">Bấm vào một đối tượng trên sơ đồ để sửa thuộc tính tại đây.</div>`;
+  let s=`<h3>${TN[e.t]}${e.t=='zone'?' '+esc(zcode(e)):''}</h3>`;
+  if(e.t=='zone'){
+    s+=sl('area',e.area,'Khu vực quản lý',S.areas.map(a=>[a.id,a.letter+' · '+a.vn]));
+    s+=`<div class="row2">${inp('num',e.num,'Số thứ tự zone','number','min="1"')}${sl('pos',e.pos,'Vị trí nhãn',[['c','Giữa ô'],['t','Trên cùng, một dòng'],['i','Giữa, một dòng']])}</div>`;
+    s+=inp('name',e.name,'Tên zone (hiện trong bảng)');
+    s+=`<label class="f"><span>Nhãn trên sơ đồ (để trống = dùng tên zone; Enter để xuống dòng)</span><textarea data-k="lbl" rows="2">${esc(e.lbl||'')}</textarea></label>`;
+    s+=inp('owner',e.owner,'Người phụ trách');
+    if(isPoly(e))s+=`<div class="note">Zone đa giác: kéo các chấm xanh để chỉnh từng đỉnh, kéo ô vuông để co giãn cả vùng.</div><div class="btns"><button data-a="rect">Chuyển thành hình chữ nhật</button></div>`;
+  }
+  if(e.t=='road'){s+=inp('label',e.label,'Nhãn trên đường (tùy chọn)');s+=`<label class="f"><span>Vị trí nhãn dọc theo đường</span><input data-k="lx" type="range" min="0.05" max="0.95" step="0.01" value="${e.lx??.5}"></label>`;
+    s+=`<div class="row2">${sl('lc',e.lc||'white','Màu chữ',[['white','Trắng'],['yellow','Vàng']])}${sl('dir',e.dir||'','Hướng',[['','Tự động'],['h','Ngang'],['v','Dọc']])}</div><label class="f" style="display:flex;gap:8px;align-items:center"><input data-k="dash" type="checkbox" style="width:auto"${e.dash!==false?' checked':''}> Vạch trắng đứt giữa</label>`}
+  if(e.t=='pline'){s+=`<div class="row2">${sl('style',e.style,'Kiểu',[['road','Đường xe'],['walk','Lối đi bộ'],['free','Đường kẻ màu']])}${inp('width',e.width,'Độ dày','number','min="1" max="60"')}</div>`;
+    if(e.style=='free')s+=`<div class="row2"><label class="f"><span>Màu</span><input data-k="color" type="color" value="${esc(e.color||'#e53935')}" style="height:38px;padding:2px"></label><label class="f" style="display:flex;gap:8px;align-items:center;margin-top:18px"><input data-k="dash" type="checkbox" style="width:auto"${e.dash?' checked':''}> Nét đứt</label></div>`;
+    s+=`<div class="note">Kéo các chấm xanh để chỉnh từng điểm; nhấp đúp vào một chấm để xóa điểm đó.</div>`}
+  if(e.t=='walk'||e.t=='cross')s+=sl('dir',e.dir||'','Hướng',[['','Tự động theo chiều dài'],['h','Ngang'],['v','Dọc']]);
+  if(e.t=='text'){s+=`<label class="f"><span>Nội dung</span><textarea data-k="text" rows="2">${esc(e.text)}</textarea></label><div class="row2">${inp('size',e.size,'Cỡ chữ','number','min="8" max="40"')}${sl('color',e.color,'Màu chữ',[['black','Đen'],['white','Trắng'],['yellow','Vàng'],['gray','Xám']])}</div><div class="row2">${sl('bgc',e.bgc||'','Nền',[['','Không'],['road','Xám đường xe'],['white','Trắng']])}<label class="f" style="display:flex;gap:8px;align-items:center;margin-top:18px"><input data-k="bold" type="checkbox" style="width:auto"${e.bold?' checked':''}> Chữ đậm</label></div>`}
+  s+=`<h4>Vị trí & kích thước</h4><div class="row">${inp('x',e.x,'X','number')}${inp('y',e.y,'Y','number')}${inp('w',e.w,'Rộng','number','min="6"')}${inp('h',e.h,'Cao','number','min="6"')}</div>`;
+  s+=`<div class="btns"><button data-a="dup">Nhân bản</button><button data-a="up" title="Vẽ đè lên đối tượng khác">Lên trên</button><button data-a="down">Xuống dưới</button><button data-a="del" class="del">Xóa</button></div>`;
+  return s;
+}
+function bindProp(p){
+  const e=sel&&S.els.find(x=>x.id==sel);if(!e)return;
+  p.querySelectorAll('[data-k]').forEach(i=>{
+    const k=i.dataset.k,ev=i.tagName=='SELECT'||i.type=='checkbox'?'change':'input';
+    i.addEventListener(ev,()=>{
+      let v=i.type=='checkbox'?i.checked:i.value;
+      if(['x','y','w','h','num','size','lx','width'].includes(k)){v=+v;if(!isFinite(v))return;if((k=='w'||k=='h')&&v<6)return;if(k=='num'&&v<1)return}
+      mutate(()=>{if(['x','y','w','h'].includes(k)&&hasPts(e)){const ob=box(e);e[k]=v;e.pts=mapPts(e.pts,ob,box(e));return}if(k=='area'&&v!=e.area){e.area=v;e.num=0;e.num=nextNum(v);dropTmp()}else e[k]=v},'p'+e.id+k);
+      draw();status();if(k=='area'||k=='style'){renderPane()}else if(k=='num'||k=='pos')p.querySelector('h3').textContent=TN[e.t]+(e.t=='zone'?' '+zcode(e):'');
+    });
+  });
+  p.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>({dup,del,up:()=>order(1),down:()=>order(-1),rect:()=>{mutate(()=>{delete e.pts;delete e.lp});render()}})[b.dataset.a]());
+}
+function checks(){
+  const zs=S.els.filter(e=>e.t=='zone'),out=[];const seen={};
+  zs.forEach(z=>{const c=zcode(z);seen[c]=(seen[c]||0)+1});
+  const dupc=Object.keys(seen).filter(c=>seen[c]>1);if(dupc.length)out.push('Mã zone bị trùng: '+dupc.join(', '));
+  const miss=zs.filter(z=>!String(z.owner||'').trim()).map(zcode);if(miss.length)out.push('Chưa có người phụ trách: '+miss.join(', '));
+  const nn=zs.filter(z=>!String(z.name||'').trim()||z.name=='Zone mới').map(zcode);if(nn.length)out.push('Chưa đặt tên: '+nn.join(', '));
+  const tmpA=S.areas.filter(a=>a.tmp).map(a=>a.id),nt=zs.filter(z=>tmpA.includes(z.area)).length;if(nt)out.unshift(`Còn ${nt} zone chưa gán khu vực (đang ở khu tạm X): chọn khu vực ở cột thứ hai.`);
+  const ls=S.areas.map(a=>a.letter),dl2=ls.filter((l,i)=>ls.indexOf(l)!=i);if(dl2.length)out.push('Chữ cái khu vực bị trùng: '+[...new Set(dl2)].join(', '));
+  const am=S.areas.filter(a=>!a.tmp&&!String(a.mgr||'').trim()).map(a=>a.letter);if(am.length)out.push('Khu vực chưa có quản lý chung: '+am.join(', '));
+  return out;
+}
+function paneZones(){
+  const zs=zonesSorted(),ck=checks();
+  let s=`<h3>Zone & người phụ trách</h3>`+(ck.length?ck.map(c=>`<div class="warn">${esc(c)}</div>`).join(''):`<div class="ok">Đủ: mỗi zone có tên và một người phụ trách.</div>`);
+  s+=`<div class="btns" style="margin-bottom:6px"><button data-a="renum" title="Đánh số lại trong từng khu vực: từ trên xuống, trái sang phải">Đánh số lại theo vị trí</button></div><table class="zt">`;
+  for(const a of S.areas){const c=pcol(a.color);s+=`<tr class="gh"><td colspan="4" style="color:${c.x}">${esc(a.letter)} · ${esc(a.vn)}</td></tr>`;
+    for(const z of zs.filter(z=>z.area==a.id))s+=`<tr${z.id==sel?' class="sel"':''}><td><button class="code" data-sel="${z.id}" style="border-color:${c.s};background:${c.f};color:${c.x}">${esc(zcode(z))}</button></td><td style="width:58px"><select data-za="${z.id}" aria-label="Khu vực ${esc(zcode(z))}" style="padding:4px 2px;font-size:13px">${S.areas.map(x=>`<option value="${x.id}"${x.id==z.area?' selected':''}>${esc(x.letter)}</option>`).join('')}</select></td><td><input data-z="${z.id}" data-k="name" value="${esc(z.name)}" aria-label="Tên zone ${esc(zcode(z))}"></td><td><input data-z="${z.id}" data-k="owner" value="${esc(z.owner)}" placeholder="Người phụ trách" aria-label="Người phụ trách ${esc(zcode(z))}"></td></tr>`}
+  return s+`</table>`;
+}
+function bindZones(p){
+  p.querySelectorAll('input[data-z]').forEach(i=>i.addEventListener('input',()=>{const e=S.els.find(x=>x.id==i.dataset.z);if(!e)return;mutate(()=>e[i.dataset.k]=i.value,'z'+e.id+i.dataset.k);draw();status()}));
+  p.querySelectorAll('input[data-z]').forEach(i=>i.addEventListener('change',()=>{const box=p.querySelectorAll('.warn,.ok');const ck=checks();if(box.length){const f=box[0];f.insertAdjacentHTML('beforebegin',ck.length?ck.map(c=>`<div class="warn">${esc(c)}</div>`).join(''):`<div class="ok">Đủ: mỗi zone có tên và một người phụ trách.</div>`);box.forEach(b=>b.remove())}}));
+  p.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{sel=b.dataset.sel;render()});
+  p.querySelectorAll('select[data-za]').forEach(i=>i.onchange=()=>{const e=S.els.find(x=>x.id==i.dataset.za);if(!e||e.area==i.value)return;mutate(()=>{e.area=i.value;e.num=0;e.num=nextNum(i.value);dropTmp()});render()});
+  p.querySelector('[data-a=renum]').onclick=()=>{mutate(()=>{for(const a of S.areas){S.els.filter(e=>e.t=='zone'&&e.area==a.id).sort((p,q)=>Math.round(p.y/40)-Math.round(q.y/40)||p.x-q.x).forEach((z,i)=>z.num=i+1)}});render()};
+}
+function paneAreas(){
+  let s=`<h3>Khu vực quản lý</h3><div class="note">Mỗi khu vực có một chữ cái mã, màu và người quản lý chung. Zone thuộc khu vực nào sẽ mang màu và chữ cái của khu vực đó.</div>`;
+  S.areas.forEach((a,i)=>{const n=S.els.filter(e=>e.t=='zone'&&e.area==a.id).length;
+    s+=`<div class="ar"><div class="hd"><input data-ai="${i}" data-k="letter" value="${esc(a.letter)}" maxlength="2" aria-label="Chữ cái mã"><span style="flex:1;color:var(--mut);font-size:12px">${n} zone</span><button data-up="${i}" title="Lên">↑</button><button data-dn="${i}" title="Xuống">↓</button><button data-del="${i}" class="del" title="Xóa khu vực" style="color:var(--red)">✕</button></div>`;
+    s+=`<div class="sw">${Object.entries(PAL).map(([k,c])=>`<button data-ai="${i}" data-col="${k}" class="${a.color==k?'on':''}" style="background:${c.f};border-color:${c.s}" title="${k}" aria-label="Màu ${k}"></button>`).join('')}<label title="Màu tùy chọn" style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mut)"><input type="color" data-ci="${i}" value="${pcol(a.color).s}" style="width:34px;height:28px;padding:0;border-radius:6px"${PAL[a.color]?'':' class="on"'}>Màu khác</label></div>`;
+    s+=`<label class="f"><span>Tên khu vực (tiếng Việt)</span><input data-ai="${i}" data-k="vn" value="${esc(a.vn)}"></label><label class="f"><span>Tên tiếng Anh</span><input data-ai="${i}" data-k="en" value="${esc(a.en)}"></label><label class="f"><span>Quản lý chung</span><input data-ai="${i}" data-k="mgr" value="${esc(a.mgr)}" placeholder="chưa xác định"></label></div>`});
+  return s+`<div class="btns"><button data-a="add">+ Thêm khu vực</button></div>`;
+}
+function bindAreas(p){
+  p.querySelectorAll('input[data-ai]').forEach(i=>i.addEventListener('input',()=>{const a=S.areas[+i.dataset.ai];let v=i.value;if(i.dataset.k=='letter')v=v.toUpperCase();mutate(()=>a[i.dataset.k]=v,'a'+a.id+i.dataset.k);draw();renderTools()}));
+  p.querySelectorAll('[data-ci]').forEach(i=>i.onchange=()=>{const a=S.areas[+i.dataset.ci];mutate(()=>a.color=i.value.toLowerCase());draw();renderPane()});
+  p.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{const a=S.areas[+b.dataset.ai];mutate(()=>a.color=b.dataset.col);draw();renderPane()});
+  p.querySelectorAll('[data-up],[data-dn]').forEach(b=>b.onclick=()=>{const i=+(b.dataset.up??b.dataset.dn),j=i+(b.dataset.up!=null?-1:1);if(j<0||j>=S.areas.length)return;mutate(()=>{const a=S.areas;[a[i],a[j]]=[a[j],a[i]]});render()});
+  p.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const a=S.areas[+b.dataset.del],n=S.els.filter(e=>e.t=='zone'&&e.area==a.id).length;
+    if(n){dlgMsg('Chưa xóa được',`Khu vực ${a.letter} còn ${n} zone. Chuyển các zone sang khu vực khác hoặc xóa chúng trước.`);return}
+    mutate(()=>S.areas=S.areas.filter(x=>x!=a));render()});
+  p.querySelector('[data-a=add]').onclick=()=>{const used=S.areas.map(a=>a.letter),L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(l=>!used.includes(l))||'X',cols=Object.keys(PAL),c=cols.find(k=>!S.areas.some(a=>a.color==k))||'gray';mutate(()=>S.areas.push({id:uid(),letter:L,vn:'KHU VỰC MỚI',en:'New area',mgr:'',color:c}));render()};
+}
+function paneInfo(){
+  const m=S.meta;let s=`<h3>Thông tin bản vẽ</h3>`;
+  s+=inp('t1',m.t1,'Tiêu đề')+inp('t2',m.t2,'Tiêu đề tiếng Anh')+inp('eye',m.eye,'Dòng nhỏ phía trên tiêu đề');
+  s+=`<div class="row2">${inp('eff',m.eff,'Hiệu lực')}${inp('freq',m.freq,'Tần suất cập nhật')}</div>`+inp('freqEn',m.freqEn,'Tần suất (tiếng Anh)')+inp('src',m.src,'Ghi chú nguồn mặt bằng')+inp('srcEn',m.srcEn,'Ghi chú nguồn (tiếng Anh)');
+  if(S.map)s+=`<h4>Bản đồ (in ra bản vẽ)</h4><label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-a="mapOn" style="width:auto"${S.map.on?' checked':''}> Hiện bản đồ trên bản vẽ</label><div class="btns"><button data-a="mapX" class="del">Bỏ bản đồ</button></div>`;
+  s+=`<h4>Ảnh nền để vẽ đè (không in ra)</h4><div class="note">Tải ảnh chụp/scan bản phác thảo mặt bằng của nhà máy, ảnh sẽ nằm dưới khung sơ đồ để bạn vẽ zone đúng vị trí. Ảnh chỉ lưu trên máy này.</div>`;
+  s+=`<div class="btns"><button data-a="img">${bg?.src?'Đổi ảnh nền':'Tải ảnh nền'}</button>${bg?.src?`<button data-a="imgT">${bg.on?'Ẩn':'Hiện'} ảnh</button><button data-a="imgX" class="del">Bỏ ảnh</button>`:''}</div>`;
+  if(bg?.src)s+=`<label class="f" style="margin-top:8px"><span>Độ đậm ảnh nền</span><input data-a="imgO" type="range" min="0.1" max="1" step="0.05" value="${bg.op}"></label>`;
+  s+=`<h4>Bắt đầu lại</h4><div class="btns"><button data-a="cad">Nhập file AutoCAD (.dxf)</button><button data-a="tpl">Dùng bản vẽ mẫu</button><button data-a="blank">Trang trống</button></div>`;
+  s+=`<h4>Sao lưu</h4><div class="btns"><button data-a="json">Tải file sao lưu (.json)</button><button data-a="open">Mở file sao lưu</button></div>`;
+  s+=`<h4>Tình trạng các nhà máy</h4>`;
+  if(!db)s+=`<div class="note">Đang dùng chế độ lưu trên máy này. Lưu lên hệ thống chỉ có khi mở tool bằng tài khoản được chia sẻ quyền chỉnh sửa.</div>`;
+  else{const all=[...FACT.map(f=>f[0]),...Object.keys(cloud).filter(c=>!FACT.some(f=>f[0]==c))];
+    s+=`<table class="flist">${all.map(c=>{const d=cloud[c];return `<tr><td><b>${esc(c)}</b></td><td>${d?`${d.zones??'?'} zone`:''}</td><td style="color:${d?'inherit':'var(--mut)'}">${d?new Date(d.savedAt).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'}):'chưa nộp'}</td></tr>`}).join('')}</table>`}
+  return s;
+}
+function bindInfo(p){
+  p.querySelectorAll('input[data-k]').forEach(i=>i.addEventListener('input',()=>{mutate(()=>S.meta[i.dataset.k]=i.value,'m'+i.dataset.k);draw()}));
+  const A={img:()=>$('fImg').click(),imgT:()=>{bg.on=!bg.on;saveBg();draw();renderPane()},imgX:()=>{bg=null;saveBg();draw();renderPane()},
+    tpl:()=>ask('Dùng bản vẽ mẫu?','Bản vẽ hiện tại sẽ được thay bằng sơ đồ mẫu (32 zone). Có thể hoàn tác bằng ↶.',[['Dùng mẫu',()=>{mutate(()=>{S=tpl()});sel=null;render()}]]),
+    blank:()=>ask('Bắt đầu trang trống?','Bản vẽ hiện tại sẽ được thay bằng trang chỉ có ranh giới và đường bên ngoài. Có thể hoàn tác bằng ↶.',[['Trang trống',()=>{mutate(()=>{S=blank()});sel=null;render()}]]),
+    json:exportJson,open:()=>$('fJson').click(),cad:()=>$('fCad').click()};
+  p.querySelectorAll('button[data-a]').forEach(b=>{if(A[b.dataset.a])b.onclick=A[b.dataset.a]});
+  const mo=p.querySelector('[data-a=mapOn]');if(mo)mo.onchange=()=>{mutate(()=>S.map.on=mo.checked);draw()};
+  const mf=p.querySelector('[data-a=mapFo]');if(mf)mf.oninput=()=>{mutate(()=>S.map.fo=+mf.value,'mapfo');draw()};
+  const mx=p.querySelector('button[data-a=mapX]');if(mx)mx.onclick=()=>{mutate(()=>{delete S.map});render()};
+  const o=p.querySelector('[data-a=imgO]');if(o)o.oninput=()=>{bg.op=+o.value;saveBg();draw()};
+}
+
+/* ---------- dialogs ---------- */
+let cancelCb=null;
+function closeDlg(){$('ov').classList.remove('on');$('dlg').classList.remove('wide');if(cancelCb){const cb=cancelCb;cancelCb=null;cb()}}
+function ask(title,msg,acts,html,onCancel){
+  cancelCb=null;
+  $('dlg').innerHTML=`<h3>${esc(title)}</h3>${msg?`<p>${esc(msg)}</p>`:''}${html||''}<div class="btns"><button data-i="-1">${acts.length?'Hủy':'Đóng'}</button>${acts.map(([t],i)=>`<button data-i="${i}" class="${i==acts.length-1?'pri':''}">${esc(t)}</button>`).join('')}</div>`;
+  $('ov').classList.add('on');cancelCb=onCancel||null;$('dlg').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,cb=cancelCb;cancelCb=null;closeDlg();if(i>=0)acts[i][1]();else cb?.()});
+  setTimeout(()=>$('dlg').querySelector('input,.pri,button')?.focus(),20);
+}
+const dlgMsg=(t,m,html)=>ask(t,m,[],html);
+$('ov').addEventListener('pointerdown',e=>{if(e.target.id=='ov')closeDlg()});
+
+/* ---------- factory ---------- */
+function facOpts(){
+  const extra=Object.keys({...custom,...cloud}).filter(c=>!FACT.some(f=>f[0]==c));
+  $('fac').innerHTML=`<option value="">— Chọn nhà máy —</option>`+FACT.map(([c,n])=>`<option value="${c}">${c} – ${esc(n)}</option>`).join('')+extra.map(c=>`<option value="${esc(c)}">${esc(c)} – ${esc(custom[c]||cloud[c]?.name||'')}</option>`).join('')+`<option value="__new">+ Nhà máy khác…</option>`;
+  $('fac').value=code;
+}
+$('fac').onchange=()=>{const v=$('fac').value;
+  if(v=='__new'){$('fac').value=code;ask('Thêm nhà máy','',[['Thêm',()=>{const c=($('nc').value||'').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,12),n=$('nn').value.trim();if(!c)return;custom[c]=n;LS.set('5szone:custom',JSON.stringify(custom));facOpts();switchTo(c)}]],`<label class="f"><span>Mã nhà máy</span><input id="nc" maxlength="12" placeholder="VD: BHS"></label><label class="f"><span>Tên nhà máy</span><input id="nn"></label>`);return}
+  switchTo(v)};
+async function switchTo(c){
+  const carry=!code&&hist.length>0,prev=S;
+  code=c;LS.set('5szone:last',c);sel=null;hist=[];fut=[];
+  const loc=parseLocal(c);let cd=null;
+  if(db&&c){try{const snap=await db.doc('maps/'+c).get();if(snap.exists){const d=snap.data(),x=load(JSON.parse(d.data));if(x)cd={t:+d.savedAt||0,S:x}}}catch(e){}}
+  const pick=[loc,cd].filter(Boolean).sort((a,b)=>b.t-a.t)[0];
+  base=pick==cd&&cd?cd.t:(loc?.base||0);
+  loadBg();
+  if(carry&&!pick){S=prev;saveLocal();render();return}
+  if(pick){S=pick.S;render();if(carry)ask('Nhà máy '+c+' đã có bản vẽ','Đã mở bản vẽ đã lưu của nhà máy này. Bạn có muốn thay bằng bản vừa vẽ (khi chưa chọn nhà máy) không?',[['Dùng bản vừa vẽ',()=>{mutate(()=>{S=prev});render()}]]);return}
+  S=tpl();render();
+  if(c)ask('Bản vẽ mới cho '+c,'Nhà máy này chưa có bản vẽ. Bắt đầu từ đâu?',[['Trang trống',()=>{S=blank();saveLocal();render()}],['Sửa từ bản vẽ mẫu',()=>{saveLocal();render()}]]);
+}
+function parseLocal(c){try{const o=JSON.parse(LS.get(lk(c))||'null'),x=o&&load(o.S);return x?{...o,S:x}:null}catch(e){return null}}
+
+/* ---------- background image ---------- */
+function saveBg(){if(!LS.set('5szone:bg:'+(code||'none'),bg?JSON.stringify(bg):''))if(bg)$('stat').textContent='Ảnh nền quá lớn để nhớ trên máy; sẽ mất khi tải lại trang.'}
+function loadBg(){try{const v=LS.get('5szone:bg:'+(code||'none'));bg=v?JSON.parse(v):null}catch(e){bg=null}}
+$('fImg').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),sc=Math.min(1,1600/Math.max(img.width,img.height));c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);bg={src:c.toDataURL('image/jpeg',.75),op:.45,on:true};saveBg();draw();renderPane()};img.src=r.result};r.readAsDataURL(f)};
+
+/* ---------- save / export ---------- */
+$('bSave').onclick=async()=>{
+  if(!code){dlgMsg('Chọn nhà máy trước','Chọn nhà máy ở thanh trên cùng để lưu bản vẽ đúng nơi.');return}
+  if(!db){saveLocal();dlgMsg('Đã lưu trên máy này','Bản vẽ được lưu trong trình duyệt này. Để lưu lên hệ thống (cho phòng Lean xem), mở tool bằng tài khoản được chia sẻ quyền chỉnh sửa. Bạn cũng có thể tải file sao lưu ở tab Thông tin.');return}
+  const ck=checks();
+  const write=async()=>{const rec={code,name:facName(),data:JSON.stringify(S),savedAt:Date.now(),zones:S.els.filter(e=>e.t=='zone').length};await db.doc('maps/'+code).set(rec);base=rec.savedAt;cloud[code]={code,name:rec.name,savedAt:rec.savedAt,zones:rec.zones};LS.set(lk(code),JSON.stringify({t:rec.savedAt,S,base}));status();if(tab=='info')renderPane();dlgMsg('Đã lưu','Bản vẽ của '+code+' đã được lưu lên hệ thống.')};
+  const go=async()=>{$('bSave').disabled=true;$('bSave').textContent='Đang lưu…';
+    try{let last=0;try{const sn=await db.doc('maps/'+code).get();if(sn.exists)last=+sn.data().savedAt||0}catch(e){}
+      if(last>base){ask('Bản trên hệ thống mới hơn','Bản vẽ của '+code+' đã được lưu lúc '+new Date(last).toLocaleString('vi-VN')+', sau khi bạn mở bản này. Lưu bây giờ sẽ ghi đè bản đó.',[['Ghi đè',()=>write().catch(e=>dlgMsg('Chưa lưu được',String(e?.message||e)))]])}
+      else await write()}
+    catch(e){dlgMsg('Chưa lưu được lên hệ thống','Tài khoản này có thể chưa có quyền ghi (cần quyền Contributor trở lên). Bản vẽ vẫn được giữ trên máy này. Chi tiết: '+(e?.message||e))}
+    $('bSave').disabled=false;$('bSave').textContent='Lưu'};
+  if(ck.length)ask('Bản vẽ còn thiếu',ck.join(' · '),[['Vẫn lưu',go]]);else go();
+};
+async function getDl(){if(dl!==undefined)return dl;try{dl=await window.claude?.use?.('downloads')||null}catch(e){dl=null}return dl}
+async function save(filename,blob,fallback){
+  const d=await getDl();
+  if(d){try{await d.save({filename,data:blob});return}catch(e){const c=e?.code||'';
+    if(c=='declined')return;
+    if(c=='rate_limited'){dlgMsg('Đang có một yêu cầu tải khác','Hoàn tất hoặc đóng hộp thoại tải đang mở, rồi bấm lại.');return}
+    if(c=='host_unavailable'){dlgMsg('Ứng dụng này không lưu được file','Mở tool trên trình duyệt máy tính để tải file.');return}}}
+  fallback();
+}
+const fname=ext=>`So-do-phan-khu-5S${code?'_'+code:''}.${ext}`;
+async function toCanvas(sc){
+  const str=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${sheet(false)}</svg>`;
+  const url=URL.createObjectURL(new Blob([str],{type:'image/svg+xml'}));const img=new Image();
+  await new Promise((r,j)=>{img.onload=r;img.onerror=j;img.src=url});
+  const c=document.createElement('canvas');c.width=W*sc;c.height=H*sc;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);return c;
+}
+$('bPng').onclick=async()=>{const c=await toCanvas(2);c.toBlob(b=>save(fname('png'),b,()=>{const u=URL.createObjectURL(b);dlgMsg('Bản vẽ PNG','Nhấp chuột phải (hoặc nhấn giữ) vào ảnh, chọn Lưu hình ảnh.',`<img src="${u}" alt="Bản vẽ sơ đồ phân khu 5S">`)}),'image/png')};
+function makePdf(jpg,pw,ph,iw,ih){
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const push=x=>{const b=typeof x=='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  const obj=(n,body)=>{offs[n]=len;push(`${n} 0 obj\n`);body();push('\nendobj\n')};
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'.replace(/[^\x00-\x7f]/g,'')+'\n');
+  const cs=`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+  obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>push('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3,()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
+  obj(4,()=>{push(`<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);push(jpg);push('\nendstream')});
+  obj(5,()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+  const x=len;let t='xref\n0 6\n0000000000 65535 f \n';for(let n=1;n<=5;n++)t+=String(offs[n]).padStart(10,'0')+' 00000 n \n';
+  push(t+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+$('bPdf').onclick=async()=>{
+  $('bPdf').disabled=true;$('bPdf').textContent='Đang tạo…';
+  try{const c=await toCanvas(2.2);const jb=await new Promise(r=>c.toBlob(r,'image/jpeg',.93));const jpg=new Uint8Array(await jb.arrayBuffer());
+    const b=makePdf(jpg,W*.5,H*.5,c.width,c.height);
+    await save(fname('pdf'),b,()=>{const u=URL.createObjectURL(jb);dlgMsg('Chưa tải được file PDF','Trình xem hiện tại không cho tải file. Ảnh bản vẽ ở dưới: nhấp chuột phải (hoặc nhấn giữ), chọn Lưu hình ảnh, rồi in ra PDF nếu cần.',`<img src="${u}" alt="Bản vẽ sơ đồ phân khu 5S">`)})}
+  catch(e){dlgMsg('Chưa tạo được PDF','Có lỗi khi dựng bản vẽ: '+(e?.message||e))}
+  $('bPdf').disabled=false;$('bPdf').textContent='Xuất PDF'};
+function exportJson(){const txt=JSON.stringify({code,name:facName(),S},null,1);save(fname('json'),new Blob([txt],{type:'application/json'}),()=>{dlgMsg('Sao lưu','Sao chép toàn bộ nội dung dưới đây và lưu thành file .json.',`<textarea style="width:100%;height:200px;font-size:12px" readonly>${esc(txt)}</textarea>`)})}
+$('fJson').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t),s=load(o.S||o);if(!s)throw 0;mutate(()=>{S=s});sel=null;render()}catch(er){dlgMsg('File không hợp lệ','File này không phải bản sao lưu của tool sơ đồ phân khu 5S.')}})};
+$('bUndo').onclick=undo;$('bCad').onclick=()=>$('fCad').click();$('bPhoto').onclick=()=>$('fPhoto').click();$('bRedo').onclick=redo;
+
+/* ---------- AutoCAD (DXF) import ---------- */
+const DXFLIB='https://cdn.jsdelivr.net/npm/dxf-parser@1.1.2/dist/dxf-parser.js';
+function loadDxfLib(){return window.DxfParser?Promise.resolve():new Promise((r,j)=>{const s=document.createElement('script');s.src=DXFLIB;s.onload=r;s.onerror=()=>j(new Error('Không tải được bộ đọc file DXF. Kiểm tra kết nối mạng rồi thử lại.'));document.head.append(s)})}
+const uni=t=>String(t||'').replace(/\\U\+([0-9A-Fa-f]{4})/g,(m,h)=>String.fromCharCode(parseInt(h,16)));
+const cleanMt=t=>uni(t).replace(/\\P/g,' ').replace(/\\[fFHhCcAaTtQqWwp][^;]*;/g,'').replace(/\\[LlOoKkNn~]/g,' ').replace(/\\S([^;]*);/g,'$1').replace(/[{}]/g,'').replace(/%%[cdpCDP]/g,'').replace(/\s+/g,' ').trim();
+const ZRX=/(room|phong|phòng|kho|zone|build|bldg|nha|nhà|xuong|xưởng|wall|tuong|tường|area|khu|arch|kien|outline|a-)/i;
+const NOTZ=/(dim|kich|kích|text|chu|chữ|hatch|furn|equip|thiet|thiết|grid|axis|truc|trục|defpoint|title|khung|frame|road|duong|đường)/i;
+const RRX=/(road|duong|đường|street|giao|traffic|pave|xe)/i;
+async function readDxfText(file){
+  const buf=await file.arrayBuffer(),head=new TextDecoder('latin1').decode(buf.slice(0,60000));
+  if(/^AC10\d\d/.test(head))throw {dwg:true};
+  const ver=(head.match(/\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d+)/)||[])[1]||'';
+  let enc='utf-8';
+  if(ver&&ver<'AC1021'){const cp=(head.match(/\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*ANSI_(\d+)/)||[])[1];if(cp){try{new TextDecoder('windows-'+cp);enc='windows-'+cp}catch(e){}}}
+  return new TextDecoder(enc).decode(buf);
+}
+function flatten(dxf){
+  const items=[],layers={},MAX=300000;
+  const lay=n=>layers[n]||(layers[n]={name:n,n:0,closed:0,texts:0,off:false});
+  for(const [n,l] of Object.entries(dxf.tables?.layer?.layers||{})){lay(n).off=l.visible===false||!!l.frozen}
+  const ap=(M,p)=>[M[0]*p.x+M[2]*p.y+M[4],M[1]*p.x+M[3]*p.y+M[5]];
+  const mul=(A,B)=>[A[0]*B[0]+A[2]*B[1],A[1]*B[0]+A[3]*B[1],A[0]*B[2]+A[2]*B[3],A[1]*B[2]+A[3]*B[3],A[0]*B[4]+A[2]*B[5]+A[4],A[1]*B[4]+A[3]*B[5]+A[5]];
+  const arc=(c,r,a0,a1,n)=>{const o=[];if(a1<a0)a1+=Math.PI*2;for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;o.push({x:c.x+r*Math.cos(a),y:c.y+r*Math.sin(a)})}return o};
+  function walk(ents,M,inh,depth){
+    for(const e of ents||[]){
+      if(items.length>MAX)return;
+      const L=(e.layer==='0'||!e.layer)&&inh?inh:(e.layer||'0'),k=Math.sqrt(Math.abs(M[0]*M[3]-M[1]*M[2]));
+      const poly=(pts,closed)=>{if(!pts||pts.length<2)return;const p=pts.map(v=>ap(M,v));const cl=closed||(p.length>3&&Math.hypot(p[0][0]-p[p.length-1][0],p[0][1]-p[p.length-1][1])<1e-6);items.push({k:'p',L,p,c:cl});const l=lay(L);l.n++;if(cl)l.closed++};
+      const text=(pos,h,t)=>{t=cleanMt(t);if(!t||!pos)return;const [x,y]=ap(M,pos);items.push({k:'t',L,x,y,h:(h||1)*k,t});const l=lay(L);l.n++;l.texts++};
+      switch(e.type){
+        case 'LINE':poly(e.vertices,false);break;
+        case 'LWPOLYLINE':case 'POLYLINE':poly(e.vertices,!!e.shape);break;
+        case 'CIRCLE':if(e.center)poly(arc(e.center,e.radius,0,Math.PI*2,24),true);break;
+        case 'ARC':if(e.center)poly(arc(e.center,e.radius,e.startAngle||0,e.endAngle||0,16),false);break;
+        case 'SPLINE':poly(e.fitPoints?.length?e.fitPoints:e.controlPoints,!!e.closed);break;
+        case 'SOLID':if(e.points?.length>=3){const q=e.points;poly(q.length==4?[q[0],q[1],q[3],q[2]]:q,true)}break;
+        case 'TEXT':text(e.startPoint||e.position,e.textHeight,e.text);break;
+        case 'MTEXT':text(e.position,e.height,e.text);break;
+        case 'ATTRIB':text(e.startPoint||e.position,e.textHeight,e.text);break;
+        case 'INSERT':{const b=dxf.blocks?.[e.name];if(!b||depth>5)break;const bp=b.position||{x:0,y:0},p=e.position||{x:0,y:0},r=(e.rotation||0)*Math.PI/180,sx=e.xScale||1,sy=e.yScale||1,c=Math.cos(r),s=Math.sin(r);
+          const T=mul(mul([1,0,0,1,p.x,p.y],[c,s,-s,c,0,0]),mul([sx,0,0,sy,0,0],[1,0,0,1,-bp.x,-bp.y]));walk(b.entities,mul(M,T),L,depth+1);break}
+      }
+    }
+  }
+  walk(dxf.entities,[1,0,0,1,0,0],'',0);
+  return {items,layers:Object.values(layers).filter(l=>l.n).sort((a,b)=>b.n-a.n),truncated:items.length>MAX};
+}
+function cadFit(cad,bgL){
+  const xs=[],ys=[];let step=1;const polys=cad.items.filter(i=>i.k=='p'&&bgL.has(i.L));
+  const tot=polys.reduce((s,i)=>s+i.p.length,0);step=Math.max(1,Math.ceil(tot/150000));let c=0;
+  for(const i of polys)for(const p of i.p)if(c++%step==0){xs.push(p[0]);ys.push(p[1])}
+  if(!xs.length)return null;xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);
+  const q=(a,f)=>a[Math.min(a.length-1,Math.max(0,Math.round((a.length-1)*f)))],lo=xs.length>200?.005:0;
+  const x0=q(xs,lo),x1=q(xs,1-lo),y0=q(ys,lo),y1=q(ys,1-lo),bw=Math.max(x1-x0,1e-9),bh=Math.max(y1-y0,1e-9),pad=14;
+  const s=Math.min((PLAN.w-2*pad)/bw,(PLAN.h-2*pad)/bh);
+  return {s,x0,y1,ox:PLAN.x+(PLAN.w-bw*s)/2,oy:PLAN.y+(PLAN.h-bh*s)/2,bw:bw*s,bh:bh*s};
+}
+const cmap=(f,x,y)=>[f.ox+(x-f.x0)*f.s,f.oy+(f.y1-y)*f.s];
+function pip(px,py,p){let ins=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const [xi,yi]=p[i],[xj,yj]=p[j];if((yi>py)!=(yj>py)&&px<(xj-xi)*(py-yi)/(yj-yi)+xi)ins=!ins}return ins}
+function cadBuild(cad,o){
+  const f=cadFit(cad,o.bg);if(!f)return null;
+  const box=i=>{const m=i.p.map(p=>cmap(f,p[0],p[1]));let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const [x,y] of m){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}return {x:x0,y:y0,w:x1-x0,h:y1-y0,m}};
+  const inPlan=b=>b.x>=PLAN.x-2&&b.y>=PLAN.y-2&&b.x+b.w<=PLAN.x+PLAN.w+2&&b.y+b.h<=PLAN.y+PLAN.h+2;
+  let cz=cad.items.filter(i=>i.k=='p'&&i.c&&o.zone.has(i.L)).map(box).filter(b=>inPlan(b)&&b.w>=o.min&&b.h>=o.min);
+  cz.forEach(b=>b.a=b.w*b.h);cz.sort((a,b)=>b.a-a.a);
+  let bound=null;if(cz.length&&cz[0].a>=.45*f.bw*f.bh)bound=cz.shift();
+  if(!bound){const bb=cad.items.filter(i=>i.k=='p'&&i.c&&o.bg.has(i.L)).map(box).filter(inPlan).map(b=>(b.a=b.w*b.h,b)).sort((a,b)=>b.a-a.a)[0];if(bb&&bb.a>=.45*f.bw*f.bh)bound=bb}
+  const iou=(a,b)=>{const ix=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)),iy=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)),I=ix*iy;return I/(a.a+b.a-I)};
+  const zones=[];for(const b of cz){if(zones.length>=150)break;if(!zones.some(z=>iou(z,b)>.85))zones.push(b)}
+  const roads=cad.items.filter(i=>i.k=='p'&&i.c&&o.road.has(i.L)).map(box).filter(b=>inPlan(b)&&Math.min(b.w,b.h)>=4&&Math.max(b.w,b.h)>=20);
+  for(const t of cad.items){if(t.k!='t')continue;const [x,y]=cmap(f,t.x,t.y);let best=null;for(const z of zones)if(x>=z.x&&x<=z.x+z.w&&y>=z.y&&y<=z.y+z.h&&pip(x,y,z.m)&&(!best||z.a<best.a))best=z;if(best)(best.t||(best.t=[])).push({t:t.t,h:t.h,y})}
+  for(const z of zones){if(!z.t){z.name='';continue}const mh=Math.max(...z.t.map(t=>t.h));z.name=z.t.filter(t=>t.h>=mh*.8).sort((a,b)=>a.y-b.y).map(t=>t.t).join(' ').slice(0,60)}
+  return {f,zones,roads,bound};
+}
+function cadDraw(ctx,cad,f,bgL,k){
+  ctx.save();ctx.scale(k,k);ctx.translate(-PLAN.x,-PLAN.y);ctx.lineWidth=.6;ctx.strokeStyle='#3b3f46';ctx.beginPath();
+  for(const i of cad.items){if(i.k!='p'||!bgL.has(i.L))continue;const [x,y]=cmap(f,i.p[0][0],i.p[0][1]);ctx.moveTo(x,y);for(let n=1;n<i.p.length;n++){const [a,b]=cmap(f,i.p[n][0],i.p[n][1]);ctx.lineTo(a,b)}if(i.c)ctx.closePath()}
+  ctx.stroke();ctx.fillStyle='#4b5563';
+  for(const i of cad.items){if(i.k!='t'||!bgL.has(i.L))continue;const h=i.h*f.s;if(h*k<4)continue;const [x,y]=cmap(f,i.x,i.y);ctx.font=`${h}px Arial`;ctx.fillText(i.t,x,y)}
+  ctx.restore();
+}
+async function cadOpen(file){
+  dlgMsg('Đang đọc file '+file.name,'Bản vẽ lớn có thể mất vài giây đến nửa phút.');
+  let cad;
+  try{const txt=await readDxfText(file);await loadDxfLib();await new Promise(r=>setTimeout(r,30));
+    const dxf=new window.DxfParser().parseSync(txt);if(!dxf)throw new Error('File không đọc được');cad=flatten(dxf)}
+  catch(e){closeDlg();if(e?.dwg)dlgMsg('Cần file .dxf thay vì .dwg','Trình duyệt không đọc trực tiếp được file .dwg. Trong AutoCAD: File → Save As → chọn kiểu "AutoCAD 2013 DXF (*.dxf)", rồi tải file .dxf đó lên. Không có AutoCAD: dùng phần mềm miễn phí ODA File Converter để đổi .dwg sang .dxf.');else dlgMsg('Không đọc được file',String(e?.message||e));return}
+  closeDlg();
+  if(!cad.items.length){dlgMsg('File không có nét vẽ','Không tìm thấy đường nét nào trong Model Space của file này.');return}
+  const L=cad.layers,bg=new Set(L.filter(l=>!l.off).map(l=>l.name)),zone=new Set(),road=new Set();
+  for(const l of L){if(l.closed&&RRX.test(l.name))road.add(l.name);else if(l.closed&&ZRX.test(l.name)&&!NOTZ.test(l.name))zone.add(l.name)}
+  if(!zone.size)L.filter(l=>l.closed>=3&&!NOTZ.test(l.name)&&!road.has(l.name)).slice(0,2).forEach(l=>zone.add(l.name));
+  const o={bg,zone,road,min:15};
+  const rows=L.map((l,i)=>`<tr><td title="${esc(l.name)}">${esc(l.name)}</td><td>${l.n}</td><td>${l.closed}</td><td>${l.texts}</td>${['bg','zone','road'].map(c=>`<td><input type="checkbox" data-c="${c}" data-i="${i}"${o[c].has(l.name)?' checked':''} aria-label="${c} ${esc(l.name)}"></td>`).join('')}</tr>`).join('');
+  ask('Tạo bản nháp từ AutoCAD',null,[['Tạo bản nháp',()=>cadApply(cad,o,file.name)]],`
+  <p style="font-size:13px;color:var(--mut)">${esc(file.name)} · ${cad.items.length.toLocaleString('vi-VN')} đối tượng · ${L.length} layer${cad.truncated?' · file quá lớn, chỉ đọc một phần':''}. Chọn layer nào chứa nhà xưởng/phòng (làm zone), layer nào là đường xe. Hình khép kín trên layer zone sẽ thành zone; chữ bên trong thành tên zone.</p>
+  <div class="cadw"><div class="cadl"><table><thead><tr><th>Layer</th><th>Số nét</th><th>Khép kín</th><th>Chữ</th><th>Nền</th><th>Zone</th><th>Đường</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div><canvas id="cadc" width="1300" height="752"></canvas><label class="f" style="margin-top:6px"><span>Bỏ qua hình nhỏ hơn (cạnh ngắn nhất trên bản vẽ): <b id="cadm">15</b></span><input id="cadmin" type="range" min="4" max="80" step="1" value="15"></label><div id="cads" class="note"></div></div></div>
+  <div class="warn">Bản nháp sẽ thay toàn bộ bản vẽ hiện tại của nhà máy này (có thể hoàn tác bằng ↶). Zone mới đưa vào khu vực tạm "X · CHƯA PHÂN KHU" để kỹ thuật gán lại.</div>`);
+  $('dlg').classList.add('wide');
+  const prev=()=>{const c=$('cadc'),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);const r=cadBuild(cad,o);
+    if(!r){$('cads').textContent='Chưa chọn layer nền nào.';return}
+    cadDraw(x,cad,r.f,o.bg,1);x.save();x.translate(-PLAN.x,-PLAN.y);
+    if(r.bound){x.strokeStyle='#111';x.lineWidth=2.5;x.strokeRect(r.bound.x,r.bound.y,r.bound.w,r.bound.h)}
+    x.fillStyle='#46474caa';for(const b of r.roads)x.fillRect(b.x,b.y,b.w,b.h);
+    x.lineWidth=2;for(const z of r.zones){x.fillStyle='#2f8f7322';x.strokeStyle='#2f8f73';x.fillRect(z.x,z.y,z.w,z.h);x.strokeRect(z.x,z.y,z.w,z.h);if(z.name){x.fillStyle='#1d5e4b';x.font='bold 11px Arial';x.fillText(z.name.slice(0,28),z.x+3,z.y+13)}}
+    x.restore();const named=r.zones.filter(z=>z.name).length;
+    $('cads').textContent=`Sẽ tạo ${r.zones.length} zone (${named} có tên lấy từ chữ trong bản vẽ), ${r.roads.length} đường xe${r.bound?', 1 ranh giới nhà máy':''}. Nét CAD làm ảnh nền để đối chiếu.`};
+  $('dlg').querySelectorAll('input[data-c]').forEach(i=>i.onchange=()=>{const s=o[i.dataset.c],n=L[+i.dataset.i].name;i.checked?s.add(n):s.delete(n);prev()});
+  $('cadmin').oninput=()=>{o.min=+$('cadmin').value;$('cadm').textContent=o.min;prev()};
+  prev();
+}
+function cadApply(cad,o,fname){
+  const r=cadBuild(cad,o);if(!r)return;
+  const c=document.createElement('canvas');c.width=PLAN.w*2;c.height=PLAN.h*2;const x=c.getContext('2d');cadDraw(x,cad,r.f,o.bg,2);
+  let src='';try{src=c.toDataURL('image/png')}catch(e){}
+  mutate(()=>{
+    const areas=S.areas.map(a=>({...a}));let X=areas.find(a=>a.tmp);
+    if(!X){X={id:uid(),letter:'X',vn:'CHƯA PHÂN KHU',en:'Not yet assigned',mgr:'',color:'gray',tmp:true};areas.push(X)}
+    const R2=b=>({x:Math.round(b.x),y:Math.round(b.y),w:Math.max(6,Math.round(b.w)),h:Math.max(6,Math.round(b.h))});
+    const els=[];const B=r.bound||{x:r.f.ox-8,y:r.f.oy-8,w:r.f.bw+16,h:r.f.bh+16};els.push({id:uid(),t:'bound',...R2(B)});
+    r.roads.forEach(b=>els.push({id:uid(),t:'road',...R2(b),label:'',lx:.5,lc:'white',dir:'',dash:true}));
+    const zs=r.zones.map(b=>({id:uid(),t:'zone',...R2(b),area:X.id,num:0,name:b.name||'Zone chưa đặt tên',owner:'',lbl:'',pos:'c'}));
+    zs.slice().sort((p,q)=>Math.round(p.y/40)-Math.round(q.y/40)||p.x-q.x).forEach((z,i)=>z.num=i+1);
+    els.push(...zs);
+    S={v:1,meta:{...S.meta,src:'Mặt bằng dựng từ bản vẽ AutoCAD của nhà máy ('+fname+').',srcEn:"Layout drafted from the factory's AutoCAD drawing."},areas,els};
+  });
+  if(src){bg={src,op:.5,on:true};saveBg()}
+  sel=null;tab='zones';render();
+  dlgMsg('Đã tạo bản nháp',`${r.zones.length} zone đang ở khu vực tạm X. Bước tiếp: vào tab Zone, gán khu vực (A, B, C…) và người phụ trách cho từng zone; chỉnh vị trí, kích thước cho khớp với nét CAD ở nền; xóa zone thừa. Ảnh nền CAD chỉ dùng để đối chiếu, không in ra.`);
+}
+$('fCad').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)cadOpen(f)};
+
+/* ---------- Map photo upload (draw on top) ---------- */
+function loadImg(f){return new Promise((r,j)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('Không mở được ảnh'));i.src=u})}
+function photoMap(pw){const s=Math.min(PLAN.w/pw.w,PLAN.h/pw.h),w=pw.w*s,h=pw.h*s;return {x:PLAN.x+(PLAN.w-w)/2,y:PLAN.y+(PLAN.h-h)/2,w,h}}
+function setMap(pw){const R=photoMap(pw);S.map={src:pw.src,x:Math.round(R.x),y:Math.round(R.y),w:Math.round(R.w),h:Math.round(R.h),on:true,fo:0};if(bg){bg=null;saveBg()}}
+async function photoOpen(f){
+  let img;try{img=await loadImg(f)}catch(e){dlgMsg('Không mở được ảnh','Dùng ảnh JPG, PNG hoặc WebP.');return}
+  const sc=Math.min(1,1800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const pw={src:c.toDataURL('image/jpeg',.75),w:c.width,h:c.height};
+  const go=keep=>{mutate(()=>{S=JSON.parse(JSON.stringify(S));setMap(pw);if(!keep)S.els=[];else S.els=S.els.filter(e=>e.t!='bound');S.meta.src='Mặt bằng vẽ trên ảnh chụp Google Maps của nhà máy.';S.meta.srcEn='Layout drawn on a Google Maps screenshot of the site.'});sel=null;tab='prop';render();
+    dlgMsg('Đã đặt ảnh bản đồ','Vẽ trực tiếp lên ảnh: Zone đa giác để khoanh từng zone (bấm từng đỉnh, bấm lại đỉnh đầu để khép vùng); Đường kẻ để vẽ đường xe, lối đi bộ hoặc đường kẻ màu (bấm từng điểm, nhấp đúp để kết thúc). Ảnh bản đồ được in ra cùng bản vẽ; bật/tắt ở tab Thông tin.')};
+  const has=S.els.some(e=>e.t!='bound'&&e.t!='road'&&e.t!='text');
+  ask('Đặt ảnh bản đồ',null,has?[['Giữ các zone đang có',()=>go(true)],['Bắt đầu vẽ mới trên ảnh',()=>go(false)]]:[['Đặt ảnh và bắt đầu vẽ',()=>go(false)]],
+    `<img src="${pw.src}" alt="Ảnh bản đồ nhà máy" style="max-height:46vh;display:block;margin:0 auto 10px">`+(has?`<div class="note">Bản vẽ hiện có ${S.els.filter(e=>e.t=='zone').length} zone. "Bắt đầu vẽ mới" sẽ xóa các đối tượng đang có (hoàn tác được bằng ↶).</div>`:''));
+}
+$('fPhoto').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)photoOpen(f)};
+
+/* ---------- boot ---------- */
+async function initDb(){
+  try{db=await window.claude?.use?.('db')||null}catch(e){db=null}
+  if(!db){status();return}
+  try{db.collection('maps').onSnapshot(q=>{cloud={};q.docs.forEach(d=>{const x=d.data();if(x&&x.code)cloud[x.code]={code:x.code,name:x.name,savedAt:x.savedAt,zones:x.zones}});facOpts();status();if(tab=='info')renderPane()},()=>{})}catch(e){}
+  if(code&&!parseLocal(code)?.dirty)switchTo(code);else{status();if(tab=='info')renderPane()}
+}
+function start(d){
+  try{custom=JSON.parse(LS.get('5szone:custom')||'{}')||{}}catch(e){custom={}}
+  code=d?.code??LS.get('5szone:last')??'';
+  const loc=parseLocal(code);base=loc?.base||0;S=load(d?.S)||loc?.S||tpl();
+  loadBg();facOpts();setMode('sel');render();applyZoom();
+  window.claude?.hot?.snapshot?.(()=>({S,code}));
+  setTimeout(initDb,0);
+  if(!code)ask('Chọn nhà máy','Bản vẽ được lưu riêng theo từng nhà máy.',[['Bắt đầu',()=>{const v=$('pick').value;if(v){$('fac').value=v;switchTo(v)}}]],`<label class="f"><span>Nhà máy</span><select id="pick">${FACT.map(([c,n])=>`<option value="${c}">${c} – ${esc(n)}</option>`).join('')}</select></label><p style="font-size:12.5px;color:var(--mut)">Nhà máy không có trong danh sách: bấm Hủy, rồi chọn "+ Nhà máy khác…" ở thanh trên cùng.</p>`);
+}
+const hot=window.claude?.hot;
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body></html>
